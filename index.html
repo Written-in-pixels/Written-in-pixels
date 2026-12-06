@@ -114,8 +114,9 @@
     function buildPortrait() {
       particles = [];
 
-      const maxW = Math.min(canvas.width * 0.72, 460);
-      const maxH = canvas.height * 0.78;
+      // Larger portrait size so full face and details show clearly
+      const maxW = Math.min(canvas.width * 0.82, 580);
+      const maxH = canvas.height * 0.84;
       const scale = Math.min(maxW / img.width, maxH / img.height);
 
       const drawW = Math.floor(img.width * scale);
@@ -131,11 +132,11 @@
 
       const pixels = offCtx.getImageData(0, 0, drawW, drawH).data;
 
-      // Spacing between characters so each glyph is distinct like the reference
-      const gap = 10;
+      // Finer spacing (7px) so facial features aren't missing big chunks
+      const gap = 7;
 
-      for (let y = gap; y < drawH - gap; y += gap) {
-        for (let x = gap; x < drawW - gap; x += gap) {
+      for (let y = 0; y < drawH; y += gap) {
+        for (let x = 0; x < drawW; x += gap) {
           const i = (y * drawW + x) * 4;
           const r = pixels[i];
           const g = pixels[i + 1];
@@ -144,43 +145,40 @@
 
           const brightness = (r + g + b) / 3;
 
-          // Edge detection to trace eyes, lips, jawline, and hair strands clearly
-          const rightI = (y * drawW + (x + gap)) * 4;
-          const downI = ((y + gap) * drawW + x) * 4;
-          const rightB = (pixels[rightI] + pixels[rightI + 1] + pixels[rightI + 2]) / 3;
-          const downB = (pixels[downI] + pixels[downI + 1] + pixels[downI + 2]) / 3;
-          const edge = Math.abs(brightness - rightB) + Math.abs(brightness - downB);
+          // Include softer mid-tones and darker hair/shadows so the full portrait appears
+          if (a > 80 && brightness > 22) {
+            const level = Math.min(1, brightness / 220);
+            const cr = Math.round(195 + level * 60);
+            const cg = Math.round(160 + level * 70);
+            const cb = Math.round(130 + level * 75);
 
-          if (a > 100 && (brightness > 68 || edge > 28)) {
-            const level = Math.min(1, brightness / 230);
-            const cr = Math.round(210 + level * 45);
-            const cg = Math.round(175 + level * 58);
-            const cb = Math.round(145 + level * 65);
-
-            // Spawn scattered across the entire screen
             particles.push({
               x: Math.random() * canvas.width,
               y: Math.random() * canvas.height,
               tx: offsetX + x,
               ty: offsetY + y,
               char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
-              color: `rgba(${cr}, ${cg}, ${cb}, ${0.45 + level * 0.55})`,
-              size: brightness > 150 ? 11 : 9,
-              // Very slow drift speed so the formation takes ~12-15 seconds
-              ease: 0.0022 + Math.random() * 0.0022,
-              swayOffset: Math.random() * Math.PI * 2
+              color: `rgba(${cr}, ${cg}, ${cb}, ${0.25 + level * 0.72})`,
+              size: brightness > 140 ? 9 : 8,
+              // Slow, smooth convergence
+              ease: 0.0018 + Math.random() * 0.002,
+              swayPhase: Math.random() * Math.PI * 2,
+              delayFrames: Math.floor(Math.random() * 140)
             });
           }
         }
       }
     }
 
+    let frameCount = 0;
     let time = 0;
+
     function loop() {
       if (!running) return;
-      time += 0.015;
+      frameCount++;
+      time += 0.012;
 
-      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       ctx.textAlign = "center";
@@ -188,19 +186,25 @@
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        const dx = p.tx - p.x;
-        const dy = p.ty - p.y;
-        const dist = Math.hypot(dx, dy);
 
-        // Gentle floating motion while far away, locking smoothly as it nears her face
-        const driftX = dist > 20 ? Math.cos(time + p.swayOffset) * 0.45 : 0;
-        const driftY = dist > 20 ? Math.sin(time + p.swayOffset) * 0.45 : 0;
+        if (frameCount < p.delayFrames) {
+          // Gentle ambient floating before starting its pull toward the face
+          p.x += Math.cos(time + p.swayPhase) * 0.35;
+          p.y += Math.sin(time + p.swayPhase) * 0.35;
+        } else {
+          const dx = p.tx - p.x;
+          const dy = p.ty - p.y;
+          const dist = Math.hypot(dx, dy);
 
-        p.x += dx * p.ease + driftX;
-        p.y += dy * p.ease + driftY;
+          const driftX = dist > 30 ? Math.cos(time + p.swayPhase) * 0.35 : 0;
+          const driftY = dist > 30 ? Math.sin(time + p.swayPhase) * 0.35 : 0;
 
-        if (dist > 15 && Math.random() < 0.01) {
-          p.char = CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+          p.x += dx * p.ease + driftX;
+          p.y += dy * p.ease + driftY;
+
+          if (dist > 20 && Math.random() < 0.008) {
+            p.char = CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+          }
         }
 
         ctx.font = `600 ${p.size}px monospace`;
@@ -217,6 +221,7 @@
         return;
       }
       intro.classList.add("hidden");
+      frameCount = 0;
       buildPortrait();
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
