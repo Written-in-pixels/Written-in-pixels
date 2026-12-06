@@ -14,7 +14,7 @@
       width: 100%;
       height: 100%;
       background: #000000;
-      color: #f3e6d8;
+      color: #f5e6d3;
       font-family: "Courier New", Courier, monospace;
       overflow: hidden;
     }
@@ -36,31 +36,28 @@
       pointer-events: none;
     }
     h1 {
-      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-size: clamp(1.7rem, 4vw, 2.8rem);
       font-weight: 600;
-      letter-spacing: 1px;
       margin-bottom: 24px;
-      color: #f7ead9;
+      color: #f5e6d3;
     }
     #startBtn {
       background: transparent;
-      color: #f7ead9;
-      border: 1px solid rgba(247, 234, 217, 0.55);
+      color: #f5e6d3;
+      border: 1px solid rgba(245, 230, 211, 0.55);
       padding: 12px 28px;
       font-size: 1rem;
       font-family: inherit;
       border-radius: 999px;
       cursor: pointer;
-      transition: background 0.3s ease, transform 0.2s ease;
     }
     #startBtn:hover {
-      background: rgba(247, 234, 217, 0.12);
-      transform: scale(1.03);
+      background: rgba(245, 230, 211, 0.12);
     }
     #status {
       margin-top: 14px;
       font-size: 0.85rem;
-      color: rgba(247, 234, 217, 0.6);
+      color: rgba(245, 230, 211, 0.65);
     }
     canvas {
       position: fixed;
@@ -68,6 +65,7 @@
       width: 100vw;
       height: 100vh;
       display: block;
+      background: #000000;
     }
   </style>
 </head>
@@ -78,143 +76,145 @@
     <div id="status">Loading portrait data...</div>
   </div>
 
-  <canvas id="scene"></canvas>
+  <canvas id="canvas"></canvas>
 
   <script>
-    const canvas = document.getElementById("scene");
+    const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
     const intro = document.getElementById("intro");
     const startBtn = document.getElementById("startBtn");
-    const statusText = document.getElementById("status");
+    const statusEl = document.getElementById("status");
 
-    const CODE_CHARS = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#"];
-    let particles = [];
-    let imageReady = false;
-    let running = false;
+    const SYMBOLS = ["0", "1", "{", "}", "<", ">", "/", "*", "+"];
+    let codeDots = [];
+    let photoLoaded = false;
+    let animating = false;
 
-    const img = new Image();
-    img.src = "her-photo.jpg?t=" + Date.now();
+    const portraitImg = new Image();
+    portraitImg.src = "her-photo.jpg?cb=" + Date.now();
 
-    img.onload = () => {
-      imageReady = true;
-      statusText.textContent = "Ready";
+    portraitImg.onload = () => {
+      photoLoaded = true;
+      statusEl.textContent = "Ready";
     };
 
-    img.onerror = () => {
-      statusText.textContent = "Could not load her-photo.jpg";
+    portraitImg.onerror = () => {
+      statusEl.textContent = "Failed to load her-photo.jpg";
     };
 
-    function resize() {
+    function setSize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
     }
-    window.addEventListener("resize", resize);
-    resize();
+    setSize();
+    window.addEventListener("resize", setSize);
 
-    function buildFaceCodePortrait() {
-      particles = [];
+    function buildCodeFace() {
+      codeDots = [];
 
-      // Focus on the upper-middle portrait region so her face is prominent
-      const cropX = Math.floor(img.width * 0.22);
-      const cropY = Math.floor(img.height * 0.18);
-      const cropW = Math.floor(img.width * 0.68);
-      const cropH = Math.floor(img.height * 0.68);
+      // Crop toward her face/head area so the portrait is clear and centered
+      const sx = Math.floor(portraitImg.width * 0.28);
+      const sy = Math.floor(portraitImg.height * 0.22);
+      const sw = Math.floor(portraitImg.width * 0.58);
+      const sh = Math.floor(portraitImg.height * 0.58);
 
-      const targetSize = Math.min(canvas.width * 0.65, canvas.height * 0.75, 420);
-      const ratio = cropW / cropH;
-      const drawW = ratio >= 1 ? Math.floor(targetSize) : Math.floor(targetSize * ratio);
-      const drawH = ratio >= 1 ? Math.floor(targetSize / ratio) : Math.floor(targetSize);
+      const boxSize = Math.min(canvas.width * 0.55, canvas.height * 0.68, 380);
+      const aspect = sw / sh;
+      const w = aspect >= 1 ? Math.floor(boxSize) : Math.floor(boxSize * aspect);
+      const h = aspect >= 1 ? Math.floor(boxSize / aspect) : Math.floor(boxSize);
 
-      const offsetX = Math.floor((canvas.width - drawW) / 2);
-      const offsetY = Math.floor((canvas.height - drawH) / 2);
+      const left = Math.floor((canvas.width - w) / 2);
+      const top = Math.floor((canvas.height - h) / 2);
 
-      const off = document.createElement("canvas");
-      const offCtx = off.getContext("2d");
-      off.width = drawW;
-      off.height = drawH;
+      // Hidden offscreen canvas used ONLY to read brightness (never shown)
+      const hiddenCanvas = document.createElement("canvas");
+      const hiddenCtx = hiddenCanvas.getContext("2d");
+      hiddenCanvas.width = w;
+      hiddenCanvas.height = h;
+      hiddenCtx.filter = "contrast(1.85) brightness(1.1)";
+      hiddenCtx.drawImage(portraitImg, sx, sy, sw, sh, 0, 0, w, h);
 
-      offCtx.filter = "contrast(1.75) brightness(1.12)";
-      offCtx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, drawW, drawH);
+      const data = hiddenCtx.getImageData(0, 0, w, h).data;
+      const step = 11;
 
-      const pixels = offCtx.getImageData(0, 0, drawW, drawH).data;
-
-      // Clean spacing so individual code characters read like points in a face
-      const gap = 9;
-
-      for (let y = gap; y < drawH - gap; y += gap) {
-        for (let x = gap; x < drawW - gap; x += gap) {
-          const i = (y * drawW + x) * 4;
-          const r = pixels[i];
-          const g = pixels[i + 1];
-          const b = pixels[i + 2];
-          const a = pixels[i + 3];
-
+      for (let y = step; y < h - step; y += step) {
+        for (let x = step; x < w - step; x += step) {
+          const idx = (y * w + x) * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const a = data[idx + 3];
           const brightness = (r + g + b) / 3;
 
-          // Keep distinct highlights and facial feature boundaries so dark shadows stay open
-          const leftI = (y * drawW + (x - gap)) * 4;
-          const rightI = (y * drawW + (x + gap)) * 4;
-          const upI = ((y - gap) * drawW + x) * 4;
-          const downI = ((y + gap) * drawW + x) * 4;
-
-          const leftB = (pixels[leftI] + pixels[leftI + 1] + pixels[leftI + 2]) / 3;
-          const rightB = (pixels[rightI] + pixels[rightI + 1] + pixels[rightI + 2]) / 3;
-          const upB = (pixels[upI] + pixels[upI + 1] + pixels[upI + 2]) / 3;
-          const downB = (pixels[downI] + pixels[downI + 1] + pixels[downI + 2]) / 3;
-
-          const contrastEdge = Math.max(
-            Math.abs(brightness - leftB),
-            Math.abs(brightness - rightB),
-            Math.abs(brightness - upB),
-            Math.abs(brightness - downB)
-          );
-
-          if (a > 90 && (brightness > 118 || contrastEdge > 48)) {
-            const norm = Math.min(1, brightness / 235);
-            const cr = Math.round(225 + norm * 30);
-            const cg = Math.round(186 + norm * 48);
-            const cb = Math.round(145 + norm * 65);
-
-            particles.push({
+          // Only place code symbols on clear highlights & facial contours
+          if (a > 100 && brightness > 125) {
+            const glow = Math.min(1, (brightness - 125) / 120);
+            codeDots.push({
               x: Math.random() * canvas.width,
               y: Math.random() * canvas.height,
-              tx: offsetX + x,
-              ty: offsetY + y,
-              char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
-              color: `rgba(${cr}, ${cg}, ${cb}, ${0.55 + norm * 0.45})`,
-              size: brightness > 165 ? 10 : 8.5,
-              // Slow, steady pull so the face forms gradually
-              ease: 0.002 + Math.random() * 0.002,
-              phase: Math.random() * Math.PI * 2
+              tx: left + x,
+              ty: top + y,
+              char: SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
+              alpha: 0.35 + glow * 0.65,
+              size: glow > 0.55 ? 11 : 9,
+              // Very slow drift so you see the code symbols gradually coming together
+              pull: 0.0014 + Math.random() * 0.0015,
+              wave: Math.random() * Math.PI * 2
             });
           }
         }
       }
     }
 
-    let t = 0;
+    let clock = 0;
 
-    function loop() {
-      if (!running) return;
-      t += 0.015;
+    function render() {
+      if (!animating) return;
+      clock += 0.015;
 
-      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+      // Clear background cleanly to pure black (no photo ever drawn here)
+      ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        const dx = p.tx - p.x;
-        const dy = p.ty - p.y;
+      for (let i = 0; i < codeDots.length; i++) {
+        const d = codeDots[i];
+        const dx = d.tx - d.x;
+        const dy = d.ty - d.y;
         const dist = Math.hypot(dx, dy);
 
-        const floatX = dist > 24 ? Math.cos(t + p.phase) * 0.35 : 0;
-        const floatY = dist > 24 ? Math.sin(t + p.phase) * 0.35 : 0;
+        const driftX = dist > 20 ? Math.cos(clock + d.wave) * 0.35 : 0;
+        const driftY = dist > 20 ? Math.sin(clock + d.wave) * 0.35 : 0;
 
-        p.x += dx * p.ease + floatX;
-        p.y += dy * p.ease + floatY;
+        d.x += dx * d.pull + driftX;
+        d.y += dy * d.pull + driftY;
 
-        if (dist > 18 && Math.random() < 0.01) {
-          p.char = CODE_CHARS[Math
+        if (dist > 16 && Math.random() < 0.01) {
+          d.char = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+        }
+
+        ctx.font = `600 ${d.size}px monospace`;
+        ctx.fillStyle = `rgba(245, 214, 175, ${d.alpha})`;
+        ctx.fillText(d.char, d.x, d.y);
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (!photoLoaded) {
+        alert("Please wait a moment for her-photo.jpg to finish loading.");
+        return;
+      }
+      intro.classList.add("hidden");
+      buildCodeFace();
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      animating = true;
+      render();
+    });
+  </script>
+</body>
+</html>
