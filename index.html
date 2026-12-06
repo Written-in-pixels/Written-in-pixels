@@ -23,8 +23,8 @@
       height: 100%;
       overflow: hidden;
       background:
-        radial-gradient(ellipse at 50% 88%, rgba(44, 24, 88, 0.42) 0%, rgba(16, 11, 40, 0.25) 45%, rgba(4, 4, 12, 0) 75%),
-        linear-gradient(180deg, #030308 0%, #070615 58%, #140c2e 100%);
+        radial-gradient(ellipse at 50% 88%, rgba(28, 17, 52, 0.34) 0%, rgba(10, 8, 22, 0.18) 45%, rgba(2, 2, 5, 0) 75%),
+        linear-gradient(180deg, #020204 0%, #04040a 62%, #0a0718 100%);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       user-select: none;
       -webkit-user-select: none;
@@ -167,7 +167,7 @@
       // --------------------------------------------------------------------------
       // CONFIGURATION CONSTANTS
       // --------------------------------------------------------------------------
-      const PARTICLE_COUNT = 9000;
+      const PARTICLE_COUNT = 3800;
       const SPHERE_RADIUS = 2.35;
       const CODE_CHARS = ['0', '1', '{', '}', ';', '<', '>', '/', '*', '+'];
 
@@ -223,7 +223,7 @@
       function createCodeGlyphAtlas() {
         const cols = 5;
         const rows = 2;
-        const cellSize = 128; // High-DPI cell size for razor-sharp rendering
+        const cellSize = 160; // High-DPI cell size for razor-sharp rendering
         const canvas = document.createElement('canvas');
         canvas.width = cols * cellSize;
         canvas.height = rows * cellSize;
@@ -232,7 +232,7 @@
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '700 84px "JetBrains Mono", "Consolas", "Courier New", monospace';
+        ctx.font = '700 108px "JetBrains Mono", "Consolas", "Courier New", monospace';
 
         for (let i = 0; i < CODE_CHARS.length; i++) {
           const col = i % cols;
@@ -240,19 +240,22 @@
           const cx = col * cellSize + cellSize * 0.5;
           const cy = row * cellSize + cellSize * 0.53;
 
-          // Soft outer luminous halo + razor-sharp white glyph core
+          // Subtle warm glow + razor-sharp crisp white glyph strokes
           ctx.save();
-          ctx.shadowColor = 'rgba(255, 255, 255, 0.95)';
-          ctx.shadowBlur = 12;
+          ctx.shadowColor = 'rgba(255, 232, 204, 0.85)';
+          ctx.shadowBlur = 8;
           ctx.fillStyle = '#ffffff';
           ctx.fillText(CODE_CHARS[i], cx, cy);
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeText(CODE_CHARS[i], cx, cy);
           ctx.restore();
         }
 
         const texture = new THREE.CanvasTexture(canvas);
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.minFilter = THREE.LinearFilter;
         texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = true;
+        texture.generateMipmaps = false;
         texture.needsUpdate = true;
         return texture;
       }
@@ -323,7 +326,7 @@
       const starMaterial = createStarfield();
 
       // --------------------------------------------------------------------------
-      // MAIN 9,000 MICRO-CODE PARTICLES (3D SPHERE <-> HALFTONE PORTRAIT + KADZO)
+      // MAIN 3,800 CODE PARTICLES (3D SPHERE <-> HALFTONE PORTRAIT + KADZO)
       // --------------------------------------------------------------------------
       const geometry = new THREE.BufferGeometry();
 
@@ -359,14 +362,14 @@
         spherePositions[i3 + 1] = y * SPHERE_RADIUS + CENTER_Y;
         spherePositions[i3 + 2] = z * SPHERE_RADIUS;
 
-        // Luminous warm peach-white, lavender, and soft cyan-white micro-code palette
+        // Warm luminous peach-gold, cream-white & soft champagne palette matching reference
         const lat = (y + 1) * 0.5;
-        if (i % 5 === 0) {
-          colorTemp.setHSL(0.08, 0.72, 0.83); // Warm golden-peach
-        } else if (i % 4 === 0) {
-          colorTemp.setHSL(0.75, 0.62, 0.84); // Soft violet-lavender
+        if (i % 4 === 0) {
+          colorTemp.set('#ffd2a6'); // Warm peach-gold
+        } else if (i % 3 === 0) {
+          colorTemp.set('#ffe6cc'); // Luminous cream
         } else {
-          colorTemp.setHSL(0.56, 0.35, 0.88 + lat * 0.06); // Crisp luminous ice-white
+          colorTemp.setHSL(0.08, 0.55, 0.88 + lat * 0.07); // Bright warm ivory-white
         }
 
         sphereColors[i3] = colorTemp.r;
@@ -398,6 +401,7 @@
         uniforms: {
           uAtlas: { value: glyphAtlas },
           uPixelRatio: { value: renderer.getPixelRatio() },
+          uViewportHeight: { value: window.innerHeight },
           uMorphState: { value: 0.0 },
           uTime: { value: 0.0 }
         },
@@ -408,6 +412,7 @@
           attribute float aSeed;
 
           uniform float uPixelRatio;
+          uniform float uViewportHeight;
           uniform float uMorphState;
           uniform float uTime;
 
@@ -418,8 +423,8 @@
           void main() {
             vec3 pos = position;
 
-            // Extremely subtle micro-shimmer on sphere; near-zero in halftone matrix so rows stay crisp
-            float shimmerAmp = mix(0.004, 0.0012, uMorphState);
+            // Gentle micro-shimmer on sphere; rock-solid grid alignment in halftone mode
+            float shimmerAmp = mix(0.004, 0.0006, uMorphState);
             pos.x += sin(uTime * 1.9 + aSeed) * shimmerAmp;
             pos.y += cos(uTime * 1.6 + aSeed * 1.2) * shimmerAmp;
 
@@ -429,22 +434,24 @@
             // Perspective depth factor: front sphere particles are larger & brighter; back particles smaller & dimmer
             float depthNorm = clamp((9.95 - dist) / 4.7, 0.0, 1.15);
 
-            float sphereSize = mix(2.4, 5.2, pow(depthNorm, 1.3));
-            float faceSize = 4.35 * aSizeScale;
-            float targetPointSize = mix(sphereSize, faceSize, uMorphState);
+            // Resolution-normalized glyph sizing (~13px-20px on 1080p) so every code symbol is crisp & readable
+            float screenScale = max(0.85, uViewportHeight / 900.0);
+            float sphereSize = mix(8.5, 17.5, pow(depthNorm, 1.25));
+            float faceSize = 15.2 * aSizeScale;
+            float targetPointSize = mix(sphereSize, faceSize, uMorphState) * screenScale;
 
             gl_PointSize = clamp(
               targetPointSize * uPixelRatio * (7.5 / max(dist, 2.0)),
-              1.6,
-              7.2
+              6.5 * uPixelRatio,
+              22.0 * uPixelRatio
             );
 
-            float sphereAlpha = mix(0.18, 1.0, pow(depthNorm, 1.35));
-            float faceAlpha = clamp(0.65 + 0.35 * aSizeScale, 0.55, 1.0);
+            float sphereAlpha = mix(0.24, 1.0, pow(depthNorm, 1.2));
+            float faceAlpha = clamp(0.78 + 0.22 * aSizeScale, 0.72, 1.0);
             vAlpha = mix(sphereAlpha, faceAlpha, uMorphState);
 
-            float sphereShade = mix(0.32, 1.18, pow(depthNorm, 1.25));
-            vColor = aColor * mix(sphereShade, 1.12, uMorphState);
+            float sphereShade = mix(0.42, 1.22, pow(depthNorm, 1.15));
+            vColor = aColor * mix(sphereShade, 1.18, uMorphState);
             vGlyph = aGlyph;
 
             gl_Position = projectionMatrix * mvPosition;
@@ -469,9 +476,11 @@
             );
 
             vec4 texel = texture2D(uAtlas, cellUV);
-            if (texel.a < 0.14) discard;
+            if (texel.a < 0.18) discard;
 
-            gl_FragColor = vec4(vColor * texel.rgb, texel.a * vAlpha);
+            // Crisp glyph contrast boost so strokes remain legible without blurring into dust
+            float crispAlpha = smoothstep(0.16, 0.62, texel.a);
+            gl_FragColor = vec4(vColor * texel.rgb, crispAlpha * vAlpha);
           }
         `,
         transparent: true,
@@ -484,13 +493,13 @@
       scene.add(particleSystem);
 
       // --------------------------------------------------------------------------
-      // BUILD BLOCK-LETTER HALFTONE TARGETS FOR "KADZO" (BOTTOM-LEFT)
-      // Matches "AARZOO" placement & glowing code-dot matrix style in screenshot
+      // BUILD TALL, PROPORTIONAL BLOCK-LETTER TARGETS FOR "KADZO" (BOTTOM-LEFT)
+      // Matches "AARZOO" placement & glowing code-dot typography in reference
       // --------------------------------------------------------------------------
       function buildNameParticles() {
         const textCanvas = document.createElement('canvas');
-        const w = 360;
-        const h = 84;
+        const w = 520;
+        const h = 150;
         textCanvas.width = w;
         textCanvas.height = h;
         const ctx = textCanvas.getContext('2d');
@@ -498,35 +507,35 @@
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, w, h);
 
-        // Bold clean geometric block letters with generous tracking
+        // Tall, bold, well-proportioned geometric block letters with clean spacing
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '700 62px "Inter", "Arial", sans-serif';
+        ctx.font = '700 104px "Inter", "Arial", sans-serif';
         if ('letterSpacing' in ctx) {
-          ctx.letterSpacing = '12px';
+          ctx.letterSpacing = '16px';
         }
         ctx.fillText('KADZO', w * 0.5, h * 0.52);
 
         const data = ctx.getImageData(0, 0, w, h).data;
         const points = [];
-        const step = 3; // Structured dot-matrix grid for crisp block letters
+        const step = 6; // Cleanly spaced grid so each code symbol in KADZO is individually readable
 
         // Slight counter-clockwise tilt matching the angled composition in reference
         const tiltAngle = -0.14;
         const cosT = Math.cos(tiltAngle);
         const sinT = Math.sin(tiltAngle);
 
-        const nameWorldWidth = 2.05;
-        const nameWorldHeight = nameWorldWidth * (h / w);
-        const anchorX = -1.78;
-        const anchorY = -1.72;
+        const nameWorldWidth = 2.38;
+        const nameWorldHeight = 0.72; // Tall, un-squished aspect ratio
+        const anchorX = -1.68;
+        const anchorY = -1.56;
 
         for (let y = 0; y < h; y += step) {
           for (let x = 0; x < w; x += step) {
             const idx = (y * w + x) * 4;
             const lum = data[idx] / 255;
-            if (lum > 0.35) {
+            if (lum > 0.38) {
               const lx = (x / w - 0.5) * nameWorldWidth;
               const ly = (0.5 - y / h) * nameWorldHeight;
 
@@ -536,11 +545,11 @@
               points.push({
                 x: rx,
                 y: ry,
-                z: 0.14,
+                z: 0.16,
                 r: 1.0,
-                g: 0.87,
-                b: 0.74,
-                size: 0.82
+                g: 0.89,
+                b: 0.78,
+                size: 0.92
               });
             }
           }
@@ -552,14 +561,14 @@
 
       // --------------------------------------------------------------------------
       // HALFTONE GRID SAMPLING FOR PORTRAIT ('her-photo.jpg' + PROCEDURAL FALLBACK)
-      // Removes dark background pixels and aligns particles into a crisp slightly
-      // angled dot-matrix grid just like the reference screenshot
+      // Cleanly spaced diagonal/square halftone matrix (~3,200 face cells) in warm
+      // cream-gold & peach hues so every code character stands out sharply
       // --------------------------------------------------------------------------
       function sampleImageToHalftoneGrid(imageSource) {
         const sampleCanvas = document.createElement('canvas');
         const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
 
-        const maxDim = 240;
+        const maxDim = 220;
         const srcW = imageSource.width || 220;
         const srcH = imageSource.height || 260;
         const scale = Math.min(maxDim / srcW, maxDim / srcH);
@@ -577,7 +586,7 @@
           throw err;
         }
 
-        // First estimate border background brightness so we cleanly strip dark/flat backgrounds
+        // Estimate border background brightness so we cleanly strip flat/dark backgrounds
         let borderLumSum = 0;
         let borderSamples = 0;
         for (let x = 0; x < w; x += 4) {
@@ -588,7 +597,6 @@
         const avgTopBorderLum = borderLumSum / Math.max(1, borderSamples);
         const darkBgMode = avgTopBorderLum < 0.35;
 
-        const portraitCandidates = [];
         const portraitHeight = 4.45;
         const aspect = w / h;
         const portraitWidth = portraitHeight * aspect;
@@ -600,14 +608,19 @@
         const cosG = Math.cos(gridTilt);
         const sinG = Math.sin(gridTilt);
 
-        // Adaptive grid step to yield ~7,500–8,200 clean halftone matrix points
-        const targetFaceSlots = Math.max(3500, PARTICLE_COUNT - nameTargets.length);
-        let gridStep = 1.85;
+        // Target ~3,200 cleanly spaced halftone cells (leaving ~600 cells for "KADZO")
+        const targetFaceSlots = Math.max(2200, PARTICLE_COUNT - nameTargets.length);
+        let gridStep = 2.65;
 
         function collectGrid(stepSize) {
           const list = [];
+          let rowIndex = 0;
           for (let gy = 2; gy < h - 2; gy += stepSize) {
-            for (let gx = 2; gx < w - 2; gx += stepSize) {
+            // Subtle half-step diagonal stagger every alternate row for classic halftone clarity
+            const rowOffset = (rowIndex % 2 === 1) ? stepSize * 0.35 : 0;
+            rowIndex++;
+
+            for (let gx = 2 + rowOffset; gx < w - 2; gx += stepSize) {
               const pxInt = Math.floor(gx);
               const pyInt = Math.floor(gy);
               const idx = (pyInt * w + pxInt) * 4;
@@ -625,12 +638,11 @@
               const ny = (gy - h * 0.45) / (h * 0.50);
               const radial = Math.sqrt(nx * nx + ny * ny);
 
-              // Skip outer dark background so silhouette & flowing hair pop cleanly against night sky
+              // Skip outer background so silhouette & flowing hair pop cleanly against obsidian sky
               if (darkBgMode) {
-                if (lum < 0.14) continue;
+                if (lum < 0.15) continue;
                 if (radial > 1.04 && lum < 0.28) continue;
               } else {
-                // If user supplies a bright-background photo, keep subject silhouette & facial contrast
                 if (radial > 1.02 && lum > 0.78) continue;
                 if (lum < 0.09) continue;
               }
@@ -651,13 +663,13 @@
               // Subtle 2.5D sculptural depth relief
               const rz = lum * 0.34 + edgeDetail * 0.14 - 0.12;
 
-              // Blend original photo hues with warm luminous halftone highlight
-              const intensity = Math.min(1.0, 0.38 + lum * 0.68 + edgeDetail * 0.25);
-              const cr = Math.min(1.0, (r * 0.72 + 0.32) * intensity);
-              const cg = Math.min(1.0, (g * 0.70 + 0.26) * intensity);
-              const cb = Math.min(1.0, (b * 0.68 + 0.22) * intensity);
+              // Warm luminous cream-gold / peach palette blended subtly with photo colors
+              const intensity = Math.min(1.0, 0.54 + lum * 0.56 + edgeDetail * 0.22);
+              const cr = Math.min(1.0, (r * 0.32 + 0.68) * intensity);
+              const cg = Math.min(1.0, (g * 0.32 + 0.58) * intensity);
+              const cb = Math.min(1.0, (b * 0.32 + 0.48) * intensity);
 
-              const dotScale = 0.68 + lum * 0.52 + edgeDetail * 0.18;
+              const dotScale = 0.76 + lum * 0.44 + edgeDetail * 0.16;
 
               list.push({
                 x: rx,
@@ -674,11 +686,11 @@
         }
 
         let sampled = collectGrid(gridStep);
-        if (sampled.length > targetFaceSlots * 1.15) {
+        if (sampled.length > targetFaceSlots * 1.12) {
           gridStep = gridStep * Math.sqrt(sampled.length / targetFaceSlots);
           sampled = collectGrid(gridStep);
-        } else if (sampled.length < targetFaceSlots * 0.65 && sampled.length > 100) {
-          gridStep = Math.max(1.15, gridStep * Math.sqrt(sampled.length / targetFaceSlots));
+        } else if (sampled.length < targetFaceSlots * 0.68 && sampled.length > 100) {
+          gridStep = Math.max(1.5, gridStep * Math.sqrt(sampled.length / targetFaceSlots));
           sampled = collectGrid(gridStep);
         }
 
@@ -687,25 +699,25 @@
           return;
         }
 
-        // Combine halftone portrait targets + "KADZO" code-particle targets across all 9,000 particles
+        // Combine halftone portrait targets + "KADZO" code-particle targets across all 3,800 particles
         const combined = sampled.concat(nameTargets);
         const totalTargets = combined.length;
 
         for (let i = 0; i < PARTICLE_COUNT; i++) {
           const i3 = i * 3;
           const t = combined[i % totalTargets];
-          // If more particles than grid cells, stack extra particles cleanly on same grid nodes
-          const microLayer = i >= totalTargets ? 0.004 : 0.0;
+          const isExtra = i >= totalTargets;
 
-          facePositions[i3] = t.x + microLayer;
-          facePositions[i3 + 1] = t.y + microLayer;
+          facePositions[i3] = t.x;
+          facePositions[i3 + 1] = t.y;
           facePositions[i3 + 2] = t.z;
 
-          faceColors[i3] = t.r;
-          faceColors[i3 + 1] = t.g;
-          faceColors[i3 + 2] = t.b;
+          // Keep extra particles cleanly tucked on the same grid node without overlapping blur
+          faceColors[i3] = isExtra ? t.r * 0.35 : t.r;
+          faceColors[i3 + 1] = isExtra ? t.g * 0.35 : t.g;
+          faceColors[i3 + 2] = isExtra ? t.b * 0.35 : t.b;
 
-          faceSizes[i] = t.size;
+          faceSizes[i] = isExtra ? t.size * 0.75 : t.size;
         }
       }
 
@@ -982,6 +994,7 @@
         const pr = Math.min(window.devicePixelRatio || 1, 2);
         renderer.setPixelRatio(pr);
         particleMaterial.uniforms.uPixelRatio.value = pr;
+        particleMaterial.uniforms.uViewportHeight.value = window.innerHeight;
         starMaterial.uniforms.uPixelRatio.value = pr;
       });
 
