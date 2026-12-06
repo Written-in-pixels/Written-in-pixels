@@ -1,92 +1,156 @@
+```html
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>KADZO</title>
-<style>
-body{margin:0;background:#080018;overflow:hidden;font-family:Arial}
-canvas{position:fixed;inset:0}
-#name{position:fixed;bottom:75px;left:35px;color:#fff;font-size:46px;font-weight:bold;letter-spacing:8px;z-index:2;text-shadow:0 0 18px #ff5ea8}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KADZO — 3D Particle Morph</title>
+  <!-- Google Fonts: Clean modern display & UI typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 35%, #160e33 0%, #0a091f 55%, #040510 100%);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Fullscreen WebGL Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Atmospheric City Skyline Silhouette along bottom */
+    .skyline-overlay {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 22vh;
+      min-height: 110px;
+      max-height: 220px;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .skyline-overlay svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Bottom-Left Typography "KADZO" */
+    .brand-title {
+      position: fixed;
+      bottom: clamp(18px, 3.2vh, 36px);
+      left: clamp(22px, 3.5vw, 48px);
+      z-index: 3;
+      color: #ffffff;
+      font-family: 'Cinzel', 'Inter', sans-serif;
+      font-size: clamp(1.35rem, 2.6vw, 2.2rem);
+      font-weight: 600;
+      letter-spacing: 0.38em;
+      text-transform: uppercase;
+      text-shadow: 0 2px 18px rgba(165, 180, 252, 0.35);
+      pointer-events: none;
+      opacity: 0.95;
+    }
+
+    /* Subtle discreet loader/photo fallback trigger if local file:// blocks CORS */
+    .photo-fallback-bar {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 4;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: rgba(10, 10, 28, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(8px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+    }
+
+    .photo-fallback-bar label {
+      cursor: pointer;
+      color: #c4b5fd;
+      text-decoration: underline;
+      font-weight: 500;
+    }
+
+    .photo-fallback-bar input {
+      display: none;
+    }
+  </style>
 </head>
 <body>
-<div id="name">KADZO</div>
-<canvas id="c"></canvas>
-<script>
-let c=document.getElementById('c'),x=c.getContext('2d');
-let W,H;function size(){W=c.width=innerWidth;H=c.height=innerHeight}size();addEventListener('resize',size);
+  <!-- Three.js WebGL Stage -->
+  <div id="canvas-container"></div>
 
-let N=9000, P=[], pts=[], img=null, timer=0, rot=0, mode='sphere';
+  <!-- Optional local photo picker shown ONLY if browser blocks file:// pixel read -->
+  <div id="fallback-bar" class="photo-fallback-bar">
+    <span>Using procedural portrait preview</span>
+    <label for="local-photo-input">Select her-photo.jpg</label>
+    <input type="file" id="local-photo-input" accept="image/*" />
+  </div>
 
-// 1. Make 3D sphere points
-for(let i=0;i<N;i++){
-  let y=1-(i/(N-1))*2;
-  let r=Math.sqrt(1-y*y);
-  let a=Math.PI*(3-Math.sqrt(5))*i; // golden angle = even sphere
-  P.push({
-    sx:Math.cos(a)*r, sy:y, sz:Math.sin(a)*r, // 3D sphere
-    x:0,y:0, tx:0,ty:0, col:'#fff', s:1
-  });
-}
-function setFace(){
-  if(!pts.length) return;
-  P.forEach((p,i)=>{let q=pts[i%pts.length]; p.tx=q.x; p.ty=q.y; p.col=q.c;});
-}
+  <!-- Crisp Black City Skyline Silhouette -->
+  <div class="skyline-overlay" aria-hidden="true">
+    <svg viewBox="0 0 1440 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Subtle distant skyline layer for depth -->
+      <path
+        fill="#04040c"
+        opacity="0.72"
+        d="M0,220 L0,165 L35,165 L35,135 L68,135 L68,155 L110,155 L110,112 L145,112 L145,148 L195,148 L195,98 L225,98 L225,84 L235,84 L235,98 L260,98 L260,142 L315,142 L315,118 L365,118 L365,158 L420,158 L420,104 L465,104 L465,136 L525,136 L525,152 L590,152 L590,122 L645,122 L645,164 L720,164 L720,130 L785,130 L785,156 L855,156 L855,108 L905,108 L905,144 L970,144 L970,92 L1005,92 L1005,74 L1012,74 L1012,92 L1042,92 L1042,138 L1110,138 L1110,115 L1165,115 L1165,150 L1230,150 L1230,102 L1285,102 L1285,140 L1350,140 L1350,124 L1405,124 L1405,156 L1440,156 L1440,220 Z"
+      />
+      <!-- Foreground solid pitch-black city silhouette -->
+      <path
+        fill="#020206"
+        d="M0,220 L0,178 L28,178 L28,152 L54,152 L54,168 L82,168 L82,126 L104,126 L104,116 L114,116 L114,126 L132,126 L132,162 L166,162 L166,138 L208,138 L208,172 L248,172 L248,110 L272,110 L272,92 L278,92 L278,76 L282,76 L282,92 L288,92 L288,110 L312,110 L312,158 L352,158 L352,134 L396,134 L396,168 L446,168 L446,144 L488,144 L488,176 L544,176 L544,154 L592,154 L592,182 L658,182 L658,162 L714,162 L714,185 L778,185 L778,158 L832,158 L832,176 L892,176 L892,136 L936,136 L936,166 L986,166 L986,118 L1018,118 L1018,98 L1024,98 L1024,118 L1054,118 L1054,156 L1102,156 L1102,130 L1148,130 L1148,168 L1196,168 L1196,106 L1224,106 L1224,86 L1229,86 L1229,68 L1233,68 L1233,86 L1238,86 L1238,106 L1264,106 L1264,154 L1312,154 L1312,128 L1358,128 L1358,164 L1398,164 L1398,144 L1440,144 L1440,220 Z"
+      />
+    </svg>
+  </div>
 
-let fires=[];
-function fire(){fires.push({x:Math.random()*W,y:H*0.3+Math.random()*120,parts:Array.from({length:50},()=>({a:Math.random()*6.28,v:Math.random()*4+1,life:1,col:'hsl('+Math.floor(Math.random()*360)+',90%,70%)'}))})}
-setInterval(fire,2000);
+  <!-- Bottom-Left White Label -->
+  <div class="brand-title">KADZO</div>
 
-function make(){
-  let o=document.createElement('canvas');o.width=300;o.height=360;let oc=o.getContext('2d');
-  let iw=img.width, ih=img.height, s=Math.max(300/iw,360/ih);
-  oc.drawImage(img,(300-iw*s)/2,(360-ih*s)/2,iw*s,ih*s);
-  let d=oc.getImageData(0,0,300,360).data; pts=[];
-  for(let y=0;y<360;y+=3)for(let xx=0;xx<300;xx+=3){
-    let k=(y*300+xx)*4;
-    if(d[k+3]>10) pts.push({x:(xx-150)*1.45+W/2, y:(y-180)*1.45+H/2+15, c:'rgb('+d[k]+','+d[k+1]+','+d[k+2]+')'});
-  }
-}
-let t=new Image();t.onload=()=>{img=t;make()};t.src='her-photo.jpg?t='+Date.now();
+  <script>
+    (function () {
+      'use strict';
 
-function city(){
-  x.fillStyle='#0a0620';x.fillRect(0,H-90,W,90);
-  x.fillStyle='#140a30';
-  for(let bx=0;bx<W;bx+=45){let bh=25+((bx*37)%50); x.fillRect(bx,H-90-bh,35,bh);}
-}
-
-function loop(){
-  timer++; rot+=0.012;
-  // TIMING LIKE VIDEO: sphere spins 3s -> morph to face 6s -> back to sphere
-  if(timer===180){mode='face'; setFace();}
-  if(timer===600){mode='sphere'; timer=0;}
-
-  x.fillStyle='rgba(8,0,24,0.35)';x.fillRect(0,0,W,H);
-  city();
-  fires.forEach(f=>{f.parts.forEach(pt=>{pt.life-=0.02;pt.x=f.x+Math.cos(pt.a)*pt.v*pt.life*18;pt.y=f.y+Math.sin(pt.a)*pt.v*pt.life*18;if(pt.life>0){x.fillStyle=pt.col;x.beginPath();x.arc(pt.x,pt.y,2,0,6.29);x.fill()}})});
-
-  let cos=Math.cos(rot), sin=Math.sin(rot);
-  P.forEach(p=>{
-    if(mode==='sphere'){
-      // REAL 3D SPIN: rotate around Y, then project
-      let rx=p.sx*cos + p.sz*sin;
-      let rz=-p.sx*sin + p.sz*cos;
-      p.tx=W/2 + rx*190;
-      p.ty=H/2-20 + p.sy*190;
-      // dots in front are bigger/brighter, back are smaller/darker = 3D feel
-      p.s=1 + (rz+1)*1.2;
-      p.col='rgba(255,'+Math.floor(170+rz*60)+','+Math.floor(200+rz*30)+',0.9)';
-      p.x+=(p.tx-p.x)*0.08; p.y+=(p.ty-p.y)*0.08;
-    } else {
-      // smooth melt to face
-      p.x+=(p.tx-p.x)*0.045; p.y+=(p.ty-p.y)*0.045;
-      p.s+=(1.6-p.s)*0.05;
-    }
-    x.fillStyle=p.col; x.beginPath(); x.arc(p.x,p.y,p.s,0,6.29); x.fill();
-  });
-  requestAnimationFrame(loop);
-}
-loop();
-</script>
-</body>
-</html>
+      // --------------------------------------------------------------------------
+      // CONFIGURATION CONSTANTS
+      // --------------------------------------------------------------------------
+      const PARTICLE_COUNT = 9000;
+      const SPHERE_RADIUS = 2.35;
+      const PORTRAIT_HEIGHT
+```
