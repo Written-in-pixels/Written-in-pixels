@@ -4,11 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KADZO — 3D Particle Morph</title>
-  <!-- Google Fonts: Clean modern display & UI typography -->
+  <title>KADZO — 3D Code-Particle Sphere & Halftone Morph</title>
+  <!-- Google Fonts for UI & high-DPI glyph atlas rendering -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
   <!-- Three.js r128 CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -22,7 +22,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(ellipse at 50% 35%, #160e33 0%, #0a091f 55%, #040510 100%);
+      background:
+        radial-gradient(ellipse at 50% 88%, rgba(44, 24, 88, 0.42) 0%, rgba(16, 11, 40, 0.25) 45%, rgba(4, 4, 12, 0) 75%),
+        linear-gradient(180deg, #030308 0%, #070615 58%, #140c2e 100%);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       user-select: none;
       -webkit-user-select: none;
@@ -43,15 +45,15 @@
       height: 100%;
     }
 
-    /* Atmospheric City Skyline Silhouette along bottom */
+    /* Crisp Black City Skyline Silhouette with Tiny Lit Windows */
     .skyline-overlay {
       position: fixed;
       bottom: 0;
       left: 0;
       width: 100%;
-      height: 22vh;
-      min-height: 110px;
-      max-height: 220px;
+      height: 20vh;
+      min-height: 95px;
+      max-height: 195px;
       z-index: 2;
       pointer-events: none;
       display: flex;
@@ -64,23 +66,6 @@
       display: block;
     }
 
-    /* Bottom-Left Typography "KADZO" */
-    .brand-title {
-      position: fixed;
-      bottom: clamp(18px, 3.2vh, 36px);
-      left: clamp(22px, 3.5vw, 48px);
-      z-index: 3;
-      color: #ffffff;
-      font-family: 'Cinzel', 'Inter', sans-serif;
-      font-size: clamp(1.35rem, 2.6vw, 2.2rem);
-      font-weight: 600;
-      letter-spacing: 0.38em;
-      text-transform: uppercase;
-      text-shadow: 0 2px 18px rgba(165, 180, 252, 0.35);
-      pointer-events: none;
-      opacity: 0.95;
-    }
-
     /* Subtle discreet loader/photo fallback trigger if local file:// blocks CORS */
     .photo-fallback-bar {
       position: fixed;
@@ -90,21 +75,21 @@
       display: none;
       align-items: center;
       gap: 8px;
-      background: rgba(10, 10, 28, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 10, 26, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       backdrop-filter: blur(8px);
-      padding: 6px 12px;
+      padding: 6px 13px;
       border-radius: 999px;
-      color: rgba(255, 255, 255, 0.78);
+      color: rgba(255, 255, 255, 0.8);
       font-size: 11px;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
     }
 
     .photo-fallback-bar label {
       cursor: pointer;
-      color: #c4b5fd;
+      color: #d8b4fe;
       text-decoration: underline;
-      font-weight: 500;
+      font-weight: 600;
     }
 
     .photo-fallback-bar input {
@@ -118,30 +103,62 @@
 
   <!-- Optional local photo picker shown ONLY if browser blocks file:// pixel read -->
   <div id="fallback-bar" class="photo-fallback-bar">
-    <span>Using procedural portrait preview</span>
-    <label for="local-photo-input">Select her-photo.jpg</label>
+    <span>Preview mode (her-photo.jpg blocked or missing)</span>
+    <label for="local-photo-input">Choose her-photo.jpg</label>
     <input type="file" id="local-photo-input" accept="image/*" />
   </div>
 
-  <!-- Crisp Black City Skyline Silhouette -->
+  <!-- Crisp Black City Skyline Silhouette with Illuminated Windows -->
   <div class="skyline-overlay" aria-hidden="true">
-    <svg viewBox="0 0 1440 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Subtle distant skyline layer for depth -->
+    <svg viewBox="0 0 1440 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Distant dark indigo skyline layer -->
       <path
-        fill="#04040c"
-        opacity="0.72"
-        d="M0,220 L0,165 L35,165 L35,135 L68,135 L68,155 L110,155 L110,112 L145,112 L145,148 L195,148 L195,98 L225,98 L225,84 L235,84 L235,98 L260,98 L260,142 L315,142 L315,118 L365,118 L365,158 L420,158 L420,104 L465,104 L465,136 L525,136 L525,152 L590,152 L590,122 L645,122 L645,164 L720,164 L720,130 L785,130 L785,156 L855,156 L855,108 L905,108 L905,144 L970,144 L970,92 L1005,92 L1005,74 L1012,74 L1012,92 L1042,92 L1042,138 L1110,138 L1110,115 L1165,115 L1165,150 L1230,150 L1230,102 L1285,102 L1285,140 L1350,140 L1350,124 L1405,124 L1405,156 L1440,156 L1440,220 Z"
+        fill="#080716"
+        opacity="0.88"
+        d="M0,200 L0,148 L36,148 L36,118 L72,118 L72,138 L114,138 L114,96 L150,96 L150,132 L196,132 L196,82 L226,82 L226,68 L236,68 L236,82 L262,82 L262,126 L318,126 L318,104 L368,104 L368,142 L422,142 L422,90 L468,90 L468,122 L528,122 L528,138 L594,138 L594,108 L648,108 L648,148 L722,148 L722,116 L788,116 L788,142 L858,142 L858,94 L908,94 L908,130 L972,130 L972,78 L1006,78 L1006,62 L1014,62 L1014,78 L1044,78 L1044,124 L1112,124 L1112,102 L1168,102 L1168,136 L1232,136 L1232,88 L1288,88 L1288,126 L1352,126 L1352,110 L1406,110 L1406,142 L1440,142 L1440,200 Z"
       />
-      <!-- Foreground solid pitch-black city silhouette -->
+      <!-- Foreground solid black skyline -->
       <path
-        fill="#020206"
-        d="M0,220 L0,178 L28,178 L28,152 L54,152 L54,168 L82,168 L82,126 L104,126 L104,116 L114,116 L114,126 L132,126 L132,162 L166,162 L166,138 L208,138 L208,172 L248,172 L248,110 L272,110 L272,92 L278,92 L278,76 L282,76 L282,92 L288,92 L288,110 L312,110 L312,158 L352,158 L352,134 L396,134 L396,168 L446,168 L446,144 L488,144 L488,176 L544,176 L544,154 L592,154 L592,182 L658,182 L658,162 L714,162 L714,185 L778,185 L778,158 L832,158 L832,176 L892,176 L892,136 L936,136 L936,166 L986,166 L986,118 L1018,118 L1018,98 L1024,98 L1024,118 L1054,118 L1054,156 L1102,156 L1102,130 L1148,130 L1148,168 L1196,168 L1196,106 L1224,106 L1224,86 L1229,86 L1229,68 L1233,68 L1233,86 L1238,86 L1238,106 L1264,106 L1264,154 L1312,154 L1312,128 L1358,128 L1358,164 L1398,164 L1398,144 L1440,144 L1440,220 Z"
+        fill="#020205"
+        d="M0,200 L0,162 L28,162 L28,136 L54,136 L54,152 L82,152 L82,112 L104,112 L104,102 L114,102 L114,112 L132,112 L132,146 L166,146 L166,122 L208,122 L208,156 L248,156 L248,96 L272,96 L272,78 L278,78 L278,62 L282,62 L282,78 L288,78 L288,96 L312,96 L312,142 L352,142 L352,118 L396,118 L396,152 L446,152 L446,128 L488,128 L488,160 L544,160 L544,138 L592,138 L592,166 L658,166 L658,146 L714,146 L714,168 L778,168 L778,142 L832,142 L832,160 L892,160 L892,120 L936,120 L936,150 L986,150 L986,104 L1018,104 L1018,84 L1024,84 L1024,104 L1054,104 L1054,140 L1102,140 L1102,114 L1148,114 L1148,152 L1196,152 L1196,92 L1224,92 L1224,72 L1229,72 L1229,56 L1233,56 L1233,72 L1238,72 L1238,92 L1264,92 L1264,138 L1312,138 L1312,112 L1358,112 L1358,148 L1398,148 L1398,128 L1440,128 L1440,200 Z"
       />
+      <!-- Subtle warm/cool city building windows -->
+      <g fill="#fef3c7" opacity="0.34">
+        <rect x="92" y="124" width="3" height="5" />
+        <rect x="102" y="124" width="3" height="5" />
+        <rect x="92" y="136" width="3" height="5" />
+        <rect x="116" y="136" width="3" height="5" />
+        <rect x="260" y="108" width="3" height="5" />
+        <rect x="270" y="108" width="3" height="5" />
+        <rect x="282" y="108" width="3" height="5" />
+        <rect x="260" y="120" width="3" height="5" />
+        <rect x="294" y="120" width="3" height="5" />
+        <rect x="270" y="132" width="3" height="5" />
+        <rect x="282" y="132" width="3" height="5" />
+        <rect x="364" y="128" width="3" height="5" />
+        <rect x="376" y="128" width="3" height="5" />
+        <rect x="364" y="140" width="3" height="5" />
+        <rect x="904" y="132" width="3" height="5" />
+        <rect x="916" y="132" width="3" height="5" />
+        <rect x="904" y="144" width="3" height="5" />
+        <rect x="998" y="114" width="3" height="5" />
+        <rect x="1010" y="114" width="3" height="5" />
+        <rect x="1024" y="114" width="3" height="5" />
+        <rect x="1036" y="114" width="3" height="5" />
+        <rect x="1010" y="126" width="3" height="5" />
+        <rect x="1036" y="126" width="3" height="5" />
+        <rect x="1208" y="104" width="3" height="5" />
+        <rect x="1220" y="104" width="3" height="5" />
+        <rect x="1234" y="104" width="3" height="5" />
+        <rect x="1246" y="104" width="3" height="5" />
+        <rect x="1208" y="116" width="3" height="5" />
+        <rect x="1234" y="116" width="3" height="5" />
+        <rect x="1220" y="128" width="3" height="5" />
+        <rect x="1324" y="124" width="3" height="5" />
+        <rect x="1336" y="124" width="3" height="5" />
+      </g>
     </svg>
   </div>
-
-  <!-- Bottom-Left White Label -->
-  <div class="brand-title">KADZO</div>
 
   <script>
     (function () {
@@ -152,13 +169,13 @@
       // --------------------------------------------------------------------------
       const PARTICLE_COUNT = 9000;
       const SPHERE_RADIUS = 2.35;
-      const PORTRAIT_HEIGHT = 4.65;
+      const CODE_CHARS = ['0', '1', '{', '}', ';', '<', '>', '/', '*', '+'];
 
       // Timeline durations (in seconds)
-      const DURATION_SPHERE = 3.5;       // Spin prominently as Fibonacci sphere first
-      const DURATION_TO_FACE = 2.0;      // Smooth glide/melt into portrait (~2s)
-      const DURATION_HOLD_FACE = 4.0;    // Hold upright portrait for 4 seconds
-      const DURATION_TO_SPHERE = 2.0;    // Smooth glide/melt back into sphere (~2s)
+      const DURATION_SPHERE = 3.5;       // Spin prominently as 3D Fibonacci sphere
+      const DURATION_TO_FACE = 2.0;      // Smoothly lerp/melt into halftone portrait + KADZO (~2s)
+      const DURATION_HOLD_FACE = 4.0;    // Hold upright portrait + KADZO for 4 seconds
+      const DURATION_TO_SPHERE = 2.0;    // Smoothly lerp/melt back into 3D sphere (~2s)
       const TOTAL_CYCLE =
         DURATION_SPHERE + DURATION_TO_FACE + DURATION_HOLD_FACE + DURATION_TO_SPHERE;
 
@@ -167,7 +184,6 @@
       // --------------------------------------------------------------------------
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x070618, 0.045);
 
       const camera = new THREE.PerspectiveCamera(
         45,
@@ -175,7 +191,7 @@
         0.1,
         100
       );
-      camera.position.set(0, 0.15, 7.6);
+      camera.position.set(0, 0.12, 7.6);
 
       const renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -189,10 +205,10 @@
       function updateCameraFraming() {
         const aspect = window.innerWidth / window.innerHeight;
         camera.aspect = aspect;
-        if (aspect < 0.75) {
-          camera.position.z = 10.4;
-        } else if (aspect < 1.1) {
-          camera.position.z = 8.8;
+        if (aspect < 0.72) {
+          camera.position.z = 10.6;
+        } else if (aspect < 1.08) {
+          camera.position.z = 8.9;
         } else {
           camera.position.z = 7.6;
         }
@@ -201,10 +217,53 @@
       updateCameraFraming();
 
       // --------------------------------------------------------------------------
-      // TWINKLING NIGHT SKY STARS
+      // HIGH-DPI MICRO-CODE CHARACTER TEXTURE ATLAS
+      // Renders crisp tiny symbols: '0', '1', '{', '}', ';', '<', '>', '/', '*', '+'
+      // --------------------------------------------------------------------------
+      function createCodeGlyphAtlas() {
+        const cols = 5;
+        const rows = 2;
+        const cellSize = 128; // High-DPI cell size for razor-sharp rendering
+        const canvas = document.createElement('canvas');
+        canvas.width = cols * cellSize;
+        canvas.height = rows * cellSize;
+        const ctx = canvas.getContext('2d');
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 84px "JetBrains Mono", "Consolas", "Courier New", monospace';
+
+        for (let i = 0; i < CODE_CHARS.length; i++) {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const cx = col * cellSize + cellSize * 0.5;
+          const cy = row * cellSize + cellSize * 0.53;
+
+          // Soft outer luminous halo + razor-sharp white glyph core
+          ctx.save();
+          ctx.shadowColor = 'rgba(255, 255, 255, 0.95)';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(CODE_CHARS[i], cx, cy);
+          ctx.restore();
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = true;
+        texture.needsUpdate = true;
+        return texture;
+      }
+
+      const glyphAtlas = createCodeGlyphAtlas();
+
+      // --------------------------------------------------------------------------
+      // SUBTLE TWINKLING BACKGROUND STARS
       // --------------------------------------------------------------------------
       function createStarfield() {
-        const starCount = 650;
+        const starCount = 420;
         const starGeo = new THREE.BufferGeometry();
         const starPos = new Float32Array(starCount * 3);
         const starSizes = new Float32Array(starCount);
@@ -213,9 +272,9 @@
         for (let i = 0; i < starCount; i++) {
           const i3 = i * 3;
           starPos[i3] = (Math.random() - 0.5) * 26;
-          starPos[i3 + 1] = Math.random() * 12 - 2.2;
-          starPos[i3 + 2] = -4.5 - Math.random() * 10.0;
-          starSizes[i] = 1.2 + Math.random() * 2.1;
+          starPos[i3 + 1] = Math.random() * 12 - 2.0;
+          starPos[i3 + 2] = -5.0 - Math.random() * 10.0;
+          starSizes[i] = 1.1 + Math.random() * 1.9;
           starPhases[i] = Math.random() * Math.PI * 2;
         }
 
@@ -236,8 +295,8 @@
             varying float vAlpha;
             void main() {
               vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-              gl_PointSize = aSize * uPixelRatio * (5.6 / max(-mvPosition.z, 1.0));
-              vAlpha = 0.25 + 0.45 * sin(uTime * 1.4 + aPhase);
+              gl_PointSize = aSize * uPixelRatio * (5.2 / max(-mvPosition.z, 1.0));
+              vAlpha = 0.22 + 0.40 * sin(uTime * 1.3 + aPhase);
               gl_Position = projectionMatrix * mvPosition;
             }
           `,
@@ -248,7 +307,7 @@
               float d = length(uv);
               if (d > 0.5) discard;
               float glow = smoothstep(0.5, 0.05, d);
-              gl_FragColor = vec4(0.82, 0.86, 1.0, glow * vAlpha);
+              gl_FragColor = vec4(0.84, 0.86, 1.0, glow * vAlpha);
             }
           `,
           transparent: true,
@@ -264,24 +323,28 @@
       const starMaterial = createStarfield();
 
       // --------------------------------------------------------------------------
-      // MAIN 9,000 MORPHING PARTICLES (SPHERE <-> PORTRAIT)
+      // MAIN 9,000 MICRO-CODE PARTICLES (3D SPHERE <-> HALFTONE PORTRAIT + KADZO)
       // --------------------------------------------------------------------------
       const geometry = new THREE.BufferGeometry();
 
       const currentPositions = new Float32Array(PARTICLE_COUNT * 3);
       const currentColors = new Float32Array(PARTICLE_COUNT * 3);
+      const currentSizes = new Float32Array(PARTICLE_COUNT);
+      const glyphIndices = new Float32Array(PARTICLE_COUNT);
       const particleSeeds = new Float32Array(PARTICLE_COUNT);
 
       const spherePositions = new Float32Array(PARTICLE_COUNT * 3);
       const sphereColors = new Float32Array(PARTICLE_COUNT * 3);
+      const sphereSizes = new Float32Array(PARTICLE_COUNT);
 
       const facePositions = new Float32Array(PARTICLE_COUNT * 3);
       const faceColors = new Float32Array(PARTICLE_COUNT * 3);
+      const faceSizes = new Float32Array(PARTICLE_COUNT);
 
-      // Compute Exact 3D Fibonacci Sphere Surface Coordinates
+      // Build 3D Fibonacci Sphere at t = 0
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
       const colorTemp = new THREE.Color();
-      const SPHERE_CENTER_Y = 0.28;
+      const CENTER_Y = 0.30;
 
       for (let i = 0; i < PARTICLE_COUNT; i++) {
         const i3 = i * 3;
@@ -293,23 +356,25 @@
         const z = Math.sin(theta) * radiusAtY;
 
         spherePositions[i3] = x * SPHERE_RADIUS;
-        spherePositions[i3 + 1] = y * SPHERE_RADIUS + SPHERE_CENTER_Y;
+        spherePositions[i3 + 1] = y * SPHERE_RADIUS + CENTER_Y;
         spherePositions[i3 + 2] = z * SPHERE_RADIUS;
 
-        const latitude = (y + 1) * 0.5;
-        if (i % 6 === 0) {
-          colorTemp.setHSL(0.73, 0.52, 0.80);
+        // Luminous warm peach-white, lavender, and soft cyan-white micro-code palette
+        const lat = (y + 1) * 0.5;
+        if (i % 5 === 0) {
+          colorTemp.setHSL(0.08, 0.72, 0.83); // Warm golden-peach
         } else if (i % 4 === 0) {
-          colorTemp.setHSL(0.54, 0.58, 0.82);
+          colorTemp.setHSL(0.75, 0.62, 0.84); // Soft violet-lavender
         } else {
-          colorTemp.setHSL(0.60, 0.20, 0.86 + latitude * 0.08);
+          colorTemp.setHSL(0.56, 0.35, 0.88 + lat * 0.06); // Crisp luminous ice-white
         }
 
         sphereColors[i3] = colorTemp.r;
         sphereColors[i3 + 1] = colorTemp.g;
         sphereColors[i3 + 2] = colorTemp.b;
+        sphereSizes[i] = 1.0;
 
-        // Initialize in SPHERE MODE
+        // Start strictly in Sphere Mode
         currentPositions[i3] = spherePositions[i3];
         currentPositions[i3 + 1] = spherePositions[i3 + 1];
         currentPositions[i3 + 2] = spherePositions[i3 + 2];
@@ -318,79 +383,100 @@
         currentColors[i3 + 1] = sphereColors[i3 + 1];
         currentColors[i3 + 2] = sphereColors[i3 + 2];
 
+        currentSizes[i] = 1.0;
+        glyphIndices[i] = i % CODE_CHARS.length;
         particleSeeds[i] = Math.random() * Math.PI * 2;
       }
 
       geometry.setAttribute('position', new THREE.BufferAttribute(currentPositions, 3));
       geometry.setAttribute('aColor', new THREE.BufferAttribute(currentColors, 3));
+      geometry.setAttribute('aSizeScale', new THREE.BufferAttribute(currentSizes, 1));
+      geometry.setAttribute('aGlyph', new THREE.BufferAttribute(glyphIndices, 1));
       geometry.setAttribute('aSeed', new THREE.BufferAttribute(particleSeeds, 1));
 
       const particleMaterial = new THREE.ShaderMaterial({
         uniforms: {
+          uAtlas: { value: glyphAtlas },
           uPixelRatio: { value: renderer.getPixelRatio() },
           uMorphState: { value: 0.0 },
           uTime: { value: 0.0 }
         },
         vertexShader: `
           attribute vec3 aColor;
+          attribute float aSizeScale;
+          attribute float aGlyph;
           attribute float aSeed;
+
           uniform float uPixelRatio;
           uniform float uMorphState;
           uniform float uTime;
 
           varying vec3 vColor;
-          varying float vDepthShade;
+          varying float vAlpha;
+          varying float vGlyph;
 
           void main() {
             vec3 pos = position;
 
-            float driftScale = mix(0.004, 0.012, uMorphState);
-            pos.x += sin(uTime * 1.8 + aSeed) * driftScale;
-            pos.y += cos(uTime * 1.5 + aSeed * 1.3) * driftScale;
+            // Extremely subtle micro-shimmer on sphere; near-zero in halftone matrix so rows stay crisp
+            float shimmerAmp = mix(0.004, 0.0012, uMorphState);
+            pos.x += sin(uTime * 1.9 + aSeed) * shimmerAmp;
+            pos.y += cos(uTime * 1.6 + aSeed * 1.2) * shimmerAmp;
 
             vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
             float dist = -mvPosition.z;
 
-            // Perspective depth scaling: front particles bigger/brighter, back particles smaller/darker
+            // Perspective depth factor: front sphere particles are larger & brighter; back particles smaller & dimmer
             float depthNorm = clamp((9.95 - dist) / 4.7, 0.0, 1.15);
 
-            float baseTinySize = mix(2.25, 2.55, uMorphState);
-            float spherePerspectiveScale = mix(0.58, 1.32, pow(depthNorm, 1.25));
-            float perspectiveScale = mix(spherePerspectiveScale, 1.0, uMorphState * 0.78);
+            float sphereSize = mix(2.4, 5.2, pow(depthNorm, 1.3));
+            float faceSize = 4.35 * aSizeScale;
+            float targetPointSize = mix(sphereSize, faceSize, uMorphState);
 
             gl_PointSize = clamp(
-              baseTinySize * perspectiveScale * uPixelRatio * (7.4 / max(dist, 2.0)),
-              1.1,
-              4.4
+              targetPointSize * uPixelRatio * (7.5 / max(dist, 2.0)),
+              1.6,
+              7.2
             );
 
-            float sphereBrightness = mix(0.16, 1.22, pow(depthNorm, 1.35));
-            float faceBrightness = mix(0.84, 1.12, clamp(depthNorm, 0.25, 1.1));
-            vDepthShade = mix(sphereBrightness, faceBrightness, uMorphState);
+            float sphereAlpha = mix(0.18, 1.0, pow(depthNorm, 1.35));
+            float faceAlpha = clamp(0.65 + 0.35 * aSizeScale, 0.55, 1.0);
+            vAlpha = mix(sphereAlpha, faceAlpha, uMorphState);
 
-            vColor = aColor;
+            float sphereShade = mix(0.32, 1.18, pow(depthNorm, 1.25));
+            vColor = aColor * mix(sphereShade, 1.12, uMorphState);
+            vGlyph = aGlyph;
+
             gl_Position = projectionMatrix * mvPosition;
           }
         `,
         fragmentShader: `
+          uniform sampler2D uAtlas;
           varying vec3 vColor;
-          varying float vDepthShade;
+          varying float vAlpha;
+          varying float vGlyph;
 
           void main() {
-            vec2 coord = gl_PointCoord - vec2(0.5);
-            float r = length(coord);
-            if (r > 0.5) discard;
+            // 5 columns x 2 rows glyph atlas lookup
+            float idx = floor(vGlyph + 0.5);
+            float col = mod(idx, 5.0);
+            float row = floor(idx / 5.0);
 
-            float core = smoothstep(0.5, 0.06, r);
-            float alpha = pow(core, 1.2) * clamp(vDepthShade, 0.14, 1.0);
+            // Flip Y for WebGL gl_PointCoord (top-left origin) vs CanvasTexture
+            vec2 cellUV = vec2(
+              (col + gl_PointCoord.x) / 5.0,
+              1.0 - ((row + gl_PointCoord.y) / 2.0)
+            );
 
-            vec3 finalColor = vColor * vDepthShade;
-            gl_FragColor = vec4(finalColor, alpha);
+            vec4 texel = texture2D(uAtlas, cellUV);
+            if (texel.a < 0.14) discard;
+
+            gl_FragColor = vec4(vColor * texel.rgb, texel.a * vAlpha);
           }
         `,
         transparent: true,
         depthWrite: false,
-        blending: THREE.NormalBlending
+        blending: THREE.AdditiveBlending
       });
 
       const particleSystem = new THREE.Points(geometry, particleMaterial);
@@ -398,18 +484,87 @@
       scene.add(particleSystem);
 
       // --------------------------------------------------------------------------
-      // IMAGE SAMPLING FOR FACE MODE ('her-photo.jpg' + PROCEDURAL FALLBACK)
+      // BUILD BLOCK-LETTER HALFTONE TARGETS FOR "KADZO" (BOTTOM-LEFT)
+      // Matches "AARZOO" placement & glowing code-dot matrix style in screenshot
       // --------------------------------------------------------------------------
-      function sampleImageToParticles(imageSource) {
+      function buildNameParticles() {
+        const textCanvas = document.createElement('canvas');
+        const w = 360;
+        const h = 84;
+        textCanvas.width = w;
+        textCanvas.height = h;
+        const ctx = textCanvas.getContext('2d');
+
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        // Bold clean geometric block letters with generous tracking
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 62px "Inter", "Arial", sans-serif';
+        if ('letterSpacing' in ctx) {
+          ctx.letterSpacing = '12px';
+        }
+        ctx.fillText('KADZO', w * 0.5, h * 0.52);
+
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const points = [];
+        const step = 3; // Structured dot-matrix grid for crisp block letters
+
+        // Slight counter-clockwise tilt matching the angled composition in reference
+        const tiltAngle = -0.14;
+        const cosT = Math.cos(tiltAngle);
+        const sinT = Math.sin(tiltAngle);
+
+        const nameWorldWidth = 2.05;
+        const nameWorldHeight = nameWorldWidth * (h / w);
+        const anchorX = -1.78;
+        const anchorY = -1.72;
+
+        for (let y = 0; y < h; y += step) {
+          for (let x = 0; x < w; x += step) {
+            const idx = (y * w + x) * 4;
+            const lum = data[idx] / 255;
+            if (lum > 0.35) {
+              const lx = (x / w - 0.5) * nameWorldWidth;
+              const ly = (0.5 - y / h) * nameWorldHeight;
+
+              const rx = lx * cosT - ly * sinT + anchorX;
+              const ry = lx * sinT + ly * cosT + anchorY;
+
+              points.push({
+                x: rx,
+                y: ry,
+                z: 0.14,
+                r: 1.0,
+                g: 0.87,
+                b: 0.74,
+                size: 0.82
+              });
+            }
+          }
+        }
+        return points;
+      }
+
+      const nameTargets = buildNameParticles();
+
+      // --------------------------------------------------------------------------
+      // HALFTONE GRID SAMPLING FOR PORTRAIT ('her-photo.jpg' + PROCEDURAL FALLBACK)
+      // Removes dark background pixels and aligns particles into a crisp slightly
+      // angled dot-matrix grid just like the reference screenshot
+      // --------------------------------------------------------------------------
+      function sampleImageToHalftoneGrid(imageSource) {
         const sampleCanvas = document.createElement('canvas');
         const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
 
-        const maxDim = 220;
+        const maxDim = 240;
         const srcW = imageSource.width || 220;
         const srcH = imageSource.height || 260;
         const scale = Math.min(maxDim / srcW, maxDim / srcH);
-        const w = Math.max(60, Math.round(srcW * scale));
-        const h = Math.max(60, Math.round(srcH * scale));
+        const w = Math.max(80, Math.round(srcW * scale));
+        const h = Math.max(80, Math.round(srcH * scale));
 
         sampleCanvas.width = w;
         sampleCanvas.height = h;
@@ -422,147 +577,236 @@
           throw err;
         }
 
-        const candidates = [];
-        const cx = w * 0.5;
-        const cy = h * 0.46;
+        // First estimate border background brightness so we cleanly strip dark/flat backgrounds
+        let borderLumSum = 0;
+        let borderSamples = 0;
+        for (let x = 0; x < w; x += 4) {
+          const topIdx = x * 4;
+          borderLumSum += (0.2126 * imgData[topIdx] + 0.7152 * imgData[topIdx + 1] + 0.0722 * imgData[topIdx + 2]) / 255;
+          borderSamples++;
+        }
+        const avgTopBorderLum = borderLumSum / Math.max(1, borderSamples);
+        const darkBgMode = avgTopBorderLum < 0.35;
 
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const idx = (y * w + x) * 4;
-            const r = imgData[idx] / 255;
-            const g = imgData[idx + 1] / 255;
-            const b = imgData[idx + 2] / 255;
-            const a = imgData[idx + 3] / 255;
+        const portraitCandidates = [];
+        const portraitHeight = 4.45;
+        const aspect = w / h;
+        const portraitWidth = portraitHeight * aspect;
+        const portraitCenterX = 0.24;
+        const portraitCenterY = 0.42;
 
-            if (a < 0.15) continue;
+        // Subtle studio angle matching the reference screenshot's halftone matrix alignment
+        const gridTilt = -0.10;
+        const cosG = Math.cos(gridTilt);
+        const sinG = Math.sin(gridTilt);
 
-            const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            const dx = (x - cx) / (w * 0.5);
-            const dy = (y - cy) / (h * 0.54);
-            const radial = Math.sqrt(dx * dx + dy * dy);
+        // Adaptive grid step to yield ~7,500–8,200 clean halftone matrix points
+        const targetFaceSlots = Math.max(3500, PARTICLE_COUNT - nameTargets.length);
+        let gridStep = 1.85;
 
-            if (radial > 1.06 && lum < 0.12) continue;
+        function collectGrid(stepSize) {
+          const list = [];
+          for (let gy = 2; gy < h - 2; gy += stepSize) {
+            for (let gx = 2; gx < w - 2; gx += stepSize) {
+              const pxInt = Math.floor(gx);
+              const pyInt = Math.floor(gy);
+              const idx = (pyInt * w + pxInt) * 4;
 
-            candidates.push({ x, y, r, g, b, lum, radial });
+              const r = imgData[idx] / 255;
+              const g = imgData[idx + 1] / 255;
+              const b = imgData[idx + 2] / 255;
+              const a = imgData[idx + 3] / 255;
+              if (a < 0.2) continue;
+
+              const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+              // Normalized distance from portrait focal center
+              const nx = (gx - w * 0.5) / (w * 0.46);
+              const ny = (gy - h * 0.45) / (h * 0.50);
+              const radial = Math.sqrt(nx * nx + ny * ny);
+
+              // Skip outer dark background so silhouette & flowing hair pop cleanly against night sky
+              if (darkBgMode) {
+                if (lum < 0.14) continue;
+                if (radial > 1.04 && lum < 0.28) continue;
+              } else {
+                // If user supplies a bright-background photo, keep subject silhouette & facial contrast
+                if (radial > 1.02 && lum > 0.78) continue;
+                if (lum < 0.09) continue;
+              }
+
+              // Local contrast boost to accentuate eyes, nose bridge, lips, and hair strands
+              const rightIdx = (pyInt * w + Math.min(w - 1, pxInt + 2)) * 4;
+              const downIdx = (Math.min(h - 1, pyInt + 2) * w + pxInt) * 4;
+              const lumR = (0.2126 * imgData[rightIdx] + 0.7152 * imgData[rightIdx + 1] + 0.0722 * imgData[rightIdx + 2]) / 255;
+              const lumD = (0.2126 * imgData[downIdx] + 0.7152 * imgData[downIdx + 1] + 0.0722 * imgData[downIdx + 2]) / 255;
+              const edgeDetail = Math.min(1.0, (Math.abs(lum - lumR) + Math.abs(lum - lumD)) * 2.8);
+
+              const lx = (gx / w - 0.5) * portraitWidth;
+              const ly = (0.5 - gy / h) * portraitHeight;
+
+              const rx = lx * cosG - ly * sinG + portraitCenterX;
+              const ry = lx * sinG + ly * cosG + portraitCenterY;
+
+              // Subtle 2.5D sculptural depth relief
+              const rz = lum * 0.34 + edgeDetail * 0.14 - 0.12;
+
+              // Blend original photo hues with warm luminous halftone highlight
+              const intensity = Math.min(1.0, 0.38 + lum * 0.68 + edgeDetail * 0.25);
+              const cr = Math.min(1.0, (r * 0.72 + 0.32) * intensity);
+              const cg = Math.min(1.0, (g * 0.70 + 0.26) * intensity);
+              const cb = Math.min(1.0, (b * 0.68 + 0.22) * intensity);
+
+              const dotScale = 0.68 + lum * 0.52 + edgeDetail * 0.18;
+
+              list.push({
+                x: rx,
+                y: ry,
+                z: rz,
+                r: cr,
+                g: cg,
+                b: cb,
+                size: dotScale
+              });
+            }
           }
+          return list;
         }
 
-        if (candidates.length < 100) {
-          buildProceduralPortrait();
+        let sampled = collectGrid(gridStep);
+        if (sampled.length > targetFaceSlots * 1.15) {
+          gridStep = gridStep * Math.sqrt(sampled.length / targetFaceSlots);
+          sampled = collectGrid(gridStep);
+        } else if (sampled.length < targetFaceSlots * 0.65 && sampled.length > 100) {
+          gridStep = Math.max(1.15, gridStep * Math.sqrt(sampled.length / targetFaceSlots));
+          sampled = collectGrid(gridStep);
+        }
+
+        if (sampled.length < 120) {
+          buildProceduralHalftonePortrait();
           return;
         }
 
-        const totalCandidates = candidates.length;
-        const aspect = w / h;
-        const renderHeight = PORTRAIT_HEIGHT;
-        const renderWidth = renderHeight * aspect;
-        const step = totalCandidates / PARTICLE_COUNT;
+        // Combine halftone portrait targets + "KADZO" code-particle targets across all 9,000 particles
+        const combined = sampled.concat(nameTargets);
+        const totalTargets = combined.length;
 
         for (let i = 0; i < PARTICLE_COUNT; i++) {
-          const sampleIdx = Math.min(
-            totalCandidates - 1,
-            Math.floor((i * step + (i % 13) * 0.37) % totalCandidates)
-          );
-          const p = candidates[sampleIdx];
-
           const i3 = i * 3;
-          const jitterX = (Math.random() - 0.5) * 0.85;
-          const jitterY = (Math.random() - 0.5) * 0.85;
+          const t = combined[i % totalTargets];
+          // If more particles than grid cells, stack extra particles cleanly on same grid nodes
+          const microLayer = i >= totalTargets ? 0.004 : 0.0;
 
-          const px = ((p.x + jitterX) / w - 0.5) * renderWidth;
-          const py = (0.5 - (p.y + jitterY) / h) * renderHeight + SPHERE_CENTER_Y;
+          facePositions[i3] = t.x + microLayer;
+          facePositions[i3 + 1] = t.y + microLayer;
+          facePositions[i3 + 2] = t.z;
 
-          const centerFocus = Math.max(0, 1 - p.radial);
-          const pz = (p.lum * 0.38 + centerFocus * 0.24) - 0.16;
+          faceColors[i3] = t.r;
+          faceColors[i3 + 1] = t.g;
+          faceColors[i3 + 2] = t.b;
 
-          facePositions[i3] = px;
-          facePositions[i3 + 1] = py;
-          facePositions[i3 + 2] = pz;
-
-          const edgeFade = Math.max(0.35, 1.0 - Math.pow(p.radial, 3.2) * 0.65);
-          faceColors[i3] = Math.min(1.0, p.r * 1.12 * edgeFade + 0.03);
-          faceColors[i3 + 1] = Math.min(1.0, p.g * 1.10 * edgeFade + 0.03);
-          faceColors[i3 + 2] = Math.min(1.0, p.b * 1.12 * edgeFade + 0.04);
+          faceSizes[i] = t.size;
         }
       }
 
-      // Clean procedural female portrait fallback if 'her-photo.jpg' is missing or blocked
-      function buildProceduralPortrait() {
+      // High-contrast procedural female halftone portrait fallback if 'her-photo.jpg' is unavailable
+      function buildProceduralHalftonePortrait() {
         const c = document.createElement('canvas');
-        c.width = 200;
-        c.height = 240;
+        c.width = 220;
+        c.height = 260;
         const ctx = c.getContext('2d');
 
-        ctx.fillStyle = '#09071a';
-        ctx.fillRect(0, 0, 200, 240);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, 220, 260);
 
-        // Soft flowing hair silhouette
-        const hairGrad = ctx.createLinearGradient(40, 20, 160, 220);
-        hairGrad.addColorStop(0, '#2a1b3d');
-        hairGrad.addColorStop(0.5, '#1b112c');
-        hairGrad.addColorStop(1, '#120b20');
-        ctx.fillStyle = hairGrad;
+        // Flowing hair waves silhouette
+        ctx.fillStyle = '#8e7872';
         ctx.beginPath();
-        ctx.ellipse(100, 118, 66, 92, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Neck & shoulders
-        const skinGrad = ctx.createRadialGradient(96, 102, 10, 100, 115, 78);
-        skinGrad.addColorStop(0, '#ffd8c2');
-        skinGrad.addColorStop(0.65, '#e8a88a');
-        skinGrad.addColorStop(1, '#b8745c');
-        ctx.fillStyle = skinGrad;
-        ctx.beginPath();
-        ctx.moveTo(76, 148);
-        ctx.lineTo(124, 148);
-        ctx.lineTo(148, 225);
-        ctx.lineTo(52, 225);
+        ctx.moveTo(42, 165);
+        ctx.bezierCurveTo(36, 95, 68, 34, 114, 34);
+        ctx.bezierCurveTo(162, 34, 188, 92, 184, 185);
+        ctx.bezierCurveTo(180, 224, 165, 245, 152, 245);
+        ctx.lineTo(148, 175);
+        ctx.lineTo(74, 175);
         ctx.closePath();
         ctx.fill();
 
-        // Face oval
+        // Hair highlight strands
+        ctx.strokeStyle = '#e7cfc3';
+        ctx.lineWidth = 3;
+        for (let s = 0; s < 7; s++) {
+          ctx.beginPath();
+          ctx.moveTo(116 + s * 8, 42 + s * 4);
+          ctx.bezierCurveTo(155 + s * 4, 95, 168 + s * 3, 165, 162 + s * 3, 232);
+          ctx.stroke();
+        }
+
+        // Face oval & neck
+        const skinGrad = ctx.createRadialGradient(104, 112, 12, 110, 120, 74);
+        skinGrad.addColorStop(0, '#fff1e6');
+        skinGrad.addColorStop(0.65, '#dfbaa8');
+        skinGrad.addColorStop(1, '#9c786c');
+        ctx.fillStyle = skinGrad;
+
         ctx.beginPath();
-        ctx.ellipse(100, 106, 42, 54, 0, 0, Math.PI * 2);
+        ctx.moveTo(86, 156);
+        ctx.lineTo(132, 156);
+        ctx.lineTo(146, 228);
+        ctx.lineTo(72, 228);
+        ctx.closePath();
         ctx.fill();
 
-        // Subtle facial features (brows, eyes, nose, lips)
-        ctx.fillStyle = '#2d1c2e';
         ctx.beginPath();
-        ctx.ellipse(83, 98, 7, 3.8, 0, 0, Math.PI * 2);
-        ctx.ellipse(117, 98, 7, 3.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(108, 114, 42, 54, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Expressive eyes, brows, nose & lips
+        ctx.fillStyle = '#24181c';
+        ctx.beginPath();
+        ctx.ellipse(91, 106, 7.5, 4.0, -0.04, 0, Math.PI * 2);
+        ctx.ellipse(125, 105, 7.5, 4.0, -0.04, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(81.5, 97, 1.5, 0, Math.PI * 2);
-        ctx.arc(115.5, 97, 1.5, 0, Math.PI * 2);
+        ctx.arc(89.5, 105, 1.7, 0, Math.PI * 2);
+        ctx.arc(123.5, 104, 1.7, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = '#3b233c';
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#3a2629';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(73, 89);
-        ctx.quadraticCurveTo(83, 85, 92, 89);
-        ctx.moveTo(108, 89);
-        ctx.quadraticCurveTo(117, 85, 127, 89);
+        ctx.moveTo(80, 96);
+        ctx.quadraticCurveTo(91, 91, 100, 96);
+        ctx.moveTo(116, 95);
+        ctx.quadraticCurveTo(126, 90, 136, 95);
         ctx.stroke();
 
-        ctx.fillStyle = '#d96b78';
+        // Nose highlight
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.ellipse(100, 132, 12, 5.2, 0, 0, Math.PI * 2);
+        ctx.moveTo(108, 104);
+        ctx.lineTo(106, 124);
+        ctx.stroke();
+
+        // Lips
+        ctx.fillStyle = '#e5989b';
+        ctx.beginPath();
+        ctx.ellipse(107, 140, 12.5, 5.2, -0.04, 0, Math.PI * 2);
         ctx.fill();
 
-        sampleImageToParticles(c);
+        sampleImageToHalftoneGrid(c);
       }
 
-      // Initialize fallback immediately so particles always have valid targets
-      buildProceduralPortrait();
+      // Initialize procedural halftone portrait immediately so targets are always ready
+      buildProceduralHalftonePortrait();
 
       // Load 'her-photo.jpg' from same directory
       const portraitImg = new Image();
       portraitImg.onload = function () {
         try {
-          sampleImageToParticles(portraitImg);
+          sampleImageToHalftoneGrid(portraitImg);
         } catch (e) {
           document.getElementById('fallback-bar').style.display = 'flex';
         }
@@ -572,7 +816,7 @@
       };
       portraitImg.src = 'her-photo.jpg';
 
-      // Optional manual file picker if opened via file:// with strict browser CORS
+      // Optional file picker if opened via file:// with strict local browser security
       const fileInput = document.getElementById('local-photo-input');
       if (fileInput) {
         fileInput.addEventListener('change', function (ev) {
@@ -582,7 +826,7 @@
           reader.onload = function (loadEv) {
             const img = new Image();
             img.onload = function () {
-              sampleImageToParticles(img);
+              sampleImageToHalftoneGrid(img);
               document.getElementById('fallback-bar').style.display = 'none';
             };
             img.src = loadEv.target.result;
@@ -592,12 +836,12 @@
       }
 
       // --------------------------------------------------------------------------
-      // FIREWORKS ON LEFT & RIGHT SIDES (THREE.JS POINTS)
+      // COLORFUL FIREWORK BURSTS ON LEFT & RIGHT SIDES (THREE.JS POINTS)
       // --------------------------------------------------------------------------
       class FireworkBurst {
         constructor(side) {
           this.side = side; // -1 for left, +1 for right
-          this.sparkCount = 75;
+          this.sparkCount = 85;
           this.geometry = new THREE.BufferGeometry();
           this.positions = new Float32Array(this.sparkCount * 3);
           this.velocities = new Float32Array(this.sparkCount * 3);
@@ -607,7 +851,7 @@
           this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
 
           this.material = new THREE.PointsMaterial({
-            size: 0.045,
+            size: 0.048,
             vertexColors: true,
             transparent: true,
             opacity: 0.0,
@@ -618,7 +862,7 @@
           this.points = new THREE.Points(this.geometry, this.material);
           scene.add(this.points);
 
-          this.timer = Math.random() * 3.5;
+          this.timer = Math.random() * 2.5;
           this.age = 0;
           this.phase = 'wait';
           this.origin = new THREE.Vector3();
@@ -628,14 +872,14 @@
         launch() {
           this.phase = 'rise';
           this.age = 0;
-          const xBase = this.side * (3.4 + Math.random() * 2.0);
-          const zBase = -1.6 - Math.random() * 2.2;
-          this.origin.set(xBase, -2.4, zBase);
-          this.apex.set(xBase + (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 1.65, zBase);
+          const xBase = this.side * (3.15 + Math.random() * 1.95);
+          const zBase = -1.5 - Math.random() * 2.0;
+          this.origin.set(xBase, -2.35, zBase);
+          this.apex.set(xBase + (Math.random() - 0.5) * 0.55, 0.65 + Math.random() * 1.75, zBase);
 
-          const hues = [0.11, 0.92, 0.76, 0.53];
+          const hues = [0.93, 0.11, 0.78, 0.53]; // Magenta-pink, warm gold, violet, cyan
           const hue = hues[Math.floor(Math.random() * hues.length)];
-          const c = new THREE.Color().setHSL(hue, 0.85, 0.72);
+          const c = new THREE.Color().setHSL(hue, 0.88, 0.70);
 
           for (let i = 0; i < this.sparkCount; i++) {
             const i3 = i * 3;
@@ -647,7 +891,7 @@
             const v = Math.random();
             const theta = u * 2.0 * Math.PI;
             const phi = Math.acos(2.0 * v - 1.0);
-            const speed = 0.38 + Math.random() * 0.65;
+            const speed = 0.42 + Math.random() * 0.68;
 
             this.velocities[i3] = Math.sin(phi) * Math.cos(theta) * speed;
             this.velocities[i3 + 1] = Math.sin(phi) * Math.sin(theta) * speed;
@@ -660,7 +904,7 @@
 
           this.geometry.attributes.position.needsUpdate = true;
           this.geometry.attributes.color.needsUpdate = true;
-          this.material.opacity = 0.85;
+          this.material.opacity = 0.92;
         }
 
         update(dt) {
@@ -675,7 +919,7 @@
           this.age += dt;
 
           if (this.phase === 'rise') {
-            const riseDur = 0.75;
+            const riseDur = 0.72;
             const t = Math.min(1, this.age / riseDur);
             const ease = 1 - Math.pow(1 - t, 2);
             const curX = THREE.MathUtils.lerp(this.origin.x, this.apex.x, ease);
@@ -683,13 +927,13 @@
 
             for (let i = 0; i < this.sparkCount; i++) {
               const i3 = i * 3;
-              const trail = (i / this.sparkCount) * 0.25;
+              const trail = (i / this.sparkCount) * 0.24;
               this.positions[i3] = curX;
               this.positions[i3 + 1] = curY - trail * (1 - t * 0.7);
               this.positions[i3 + 2] = this.origin.z;
             }
             this.geometry.attributes.position.needsUpdate = true;
-            this.material.opacity = 0.75;
+            this.material.opacity = 0.78;
 
             if (t >= 1) {
               this.phase = 'bloom';
@@ -701,9 +945,9 @@
 
             for (let i = 0; i < this.sparkCount; i++) {
               const i3 = i * 3;
-              this.velocities[i3] *= 0.965;
-              this.velocities[i3 + 1] = this.velocities[i3 + 1] * 0.965 - 0.28 * dt;
-              this.velocities[i3 + 2] *= 0.965;
+              this.velocities[i3] *= 0.964;
+              this.velocities[i3 + 1] = this.velocities[i3 + 1] * 0.964 - 0.26 * dt;
+              this.velocities[i3 + 2] *= 0.964;
 
               this.positions[i3] += this.velocities[i3] * dt;
               this.positions[i3 + 1] += this.velocities[i3 + 1] * dt;
@@ -711,11 +955,11 @@
             }
 
             this.geometry.attributes.position.needsUpdate = true;
-            this.material.opacity = Math.max(0, (1 - t) * 0.85);
+            this.material.opacity = Math.max(0, (1 - t) * 0.9);
 
             if (t >= 1) {
               this.phase = 'wait';
-              this.timer = 1.4 + Math.random() * 2.8;
+              this.timer = 1.2 + Math.random() * 2.5;
               this.material.opacity = 0;
             }
           }
@@ -742,7 +986,7 @@
       });
 
       // --------------------------------------------------------------------------
-      // ANIMATION LOOP (STARTS STRICTLY AT t = 0 IN SPHERE MODE, LOOPS FOREVER)
+      // ANIMATION LOOP (STARTS STRICTLY IN SPHERE MODE AT t = 0, LOOPS FOREVER)
       // --------------------------------------------------------------------------
       let startTime = null;
       let lastFrameTime = null;
@@ -773,35 +1017,42 @@
 
         const targetMorph = isFaceTarget ? 1.0 : 0.0;
 
-        const lerpFactor = 1.0 - Math.pow(1.0 - 0.042, dt * 60);
+        // Frame-rate independent smooth exponential lerp (~0.045 per 60fps frame -> ~2s morph)
+        const lerpFactor = 1.0 - Math.pow(1.0 - 0.045, dt * 60);
         morphBlend += (targetMorph - morphBlend) * lerpFactor;
         particleMaterial.uniforms.uMorphState.value = morphBlend;
         particleMaterial.uniforms.uTime.value = elapsed;
 
         if (!isFaceTarget) {
+          // Sphere Mode: continuous 3D rotation around Y axis
           sphereRotationY += dt * 0.65;
           particleSystem.rotation.y = sphereRotationY;
           particleSystem.rotation.x += (0.16 - particleSystem.rotation.x) * lerpFactor;
         } else {
+          // Face Mode: smoothly unwind rotation to upright front-facing portrait + KADZO
           const twoPi = Math.PI * 2;
           const nearestZero = Math.round(sphereRotationY / twoPi) * twoPi;
           sphereRotationY += (nearestZero - sphereRotationY) * (lerpFactor * 1.45);
-          const gentleSway = Math.sin(elapsed * 1.1) * 0.03 * morphBlend;
-          particleSystem.rotation.y = sphereRotationY + gentleSway;
+          const gentleFloat = Math.sin(elapsed * 1.0) * 0.02 * morphBlend;
+          particleSystem.rotation.y = sphereRotationY + gentleFloat;
           particleSystem.rotation.x += (0.0 - particleSystem.rotation.x) * (lerpFactor * 1.45);
         }
 
         const posAttr = geometry.attributes.position;
         const colAttr = geometry.attributes.aColor;
+        const sizeAttr = geometry.attributes.aSizeScale;
+
         const posArr = posAttr.array;
         const colArr = colAttr.array;
+        const sizeArr = sizeAttr.array;
 
         const targetPosArr = isFaceTarget ? facePositions : spherePositions;
         const targetColArr = isFaceTarget ? faceColors : sphereColors;
+        const targetSizeArr = isFaceTarget ? faceSizes : sphereSizes;
 
         for (let i = 0; i < PARTICLE_COUNT; i++) {
           const i3 = i * 3;
-          const individualRate = lerpFactor * (0.84 + (i % 17) * 0.018);
+          const individualRate = lerpFactor * (0.85 + (i % 19) * 0.016);
 
           posArr[i3] += (targetPosArr[i3] - posArr[i3]) * individualRate;
           posArr[i3 + 1] += (targetPosArr[i3 + 1] - posArr[i3 + 1]) * individualRate;
@@ -810,10 +1061,13 @@
           colArr[i3] += (targetColArr[i3] - colArr[i3]) * individualRate;
           colArr[i3 + 1] += (targetColArr[i3 + 1] - colArr[i3 + 1]) * individualRate;
           colArr[i3 + 2] += (targetColArr[i3 + 2] - colArr[i3 + 2]) * individualRate;
+
+          sizeArr[i] += (targetSizeArr[i] - sizeArr[i]) * individualRate;
         }
 
         posAttr.needsUpdate = true;
         colAttr.needsUpdate = true;
+        sizeAttr.needsUpdate = true;
 
         renderer.render(scene, camera);
       }
