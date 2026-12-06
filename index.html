@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <title>KADZO</title>
 <style>
-body{margin:0;background:#050014;overflow:hidden;font-family:monospace}
+body{margin:0;background:#080018;overflow:hidden;font-family:Arial}
 canvas{position:fixed;inset:0}
-#name{position:fixed;bottom:70px;left:30px;color:white;font-size:48px;font-weight:bold;letter-spacing:6px;z-index:2;text-shadow:0 0 20px #ff5ea8}
+#name{position:fixed;bottom:75px;left:35px;color:#fff;font-size:46px;font-weight:bold;letter-spacing:8px;z-index:2;text-shadow:0 0 18px #ff5ea8}
 </style>
 </head>
 <body>
@@ -16,67 +16,74 @@ canvas{position:fixed;inset:0}
 let c=document.getElementById('c'),x=c.getContext('2d');
 let W,H;function size(){W=c.width=innerWidth;H=c.height=innerHeight}size();addEventListener('resize',size);
 
-let CODE="01<>/{}KADZO";
-let P=[],pts=[],img=null,timer=0,rot=0;
+let N=9000, P=[], pts=[], img=null, timer=0, rot=0, mode='sphere';
 
-// Only 6000 - like the good version that worked, not 12000
-for(let i=0;i<6000;i++) P.push({x:Math.random()*W,y:Math.random()*H,tx:0,ty:0,col:'#fff',ch:CODE[i%CODE.length]});
-
-function setBall(){
-  P.forEach((p,i)=>{
-    // HOLLOW sphere - only surface, like video, not solid ball
-    let golden=Math.PI*(3-Math.sqrt(5));
-    let y=1-(i/(P.length-1))*2;
-    let r=Math.sqrt(1-y*y);
-    let a=golden*i+rot;
-    p.tx=W/2+Math.cos(a)*r*190;
-    p.ty=H/2-20+y*190;
-    p.col='rgba(255,180,220,0.9)';
+// 1. Make 3D sphere points
+for(let i=0;i<N;i++){
+  let y=1-(i/(N-1))*2;
+  let r=Math.sqrt(1-y*y);
+  let a=Math.PI*(3-Math.sqrt(5))*i; // golden angle = even sphere
+  P.push({
+    sx:Math.cos(a)*r, sy:y, sz:Math.sin(a)*r, // 3D sphere
+    x:0,y:0, tx:0,ty:0, col:'#fff', s:1
   });
 }
 function setFace(){
   if(!pts.length) return;
   P.forEach((p,i)=>{let q=pts[i%pts.length]; p.tx=q.x; p.ty=q.y; p.col=q.c;});
 }
-setBall();
 
 let fires=[];
-function fire(){fires.push({x:Math.random()*W,y:H*0.3+Math.random()*100,parts:Array.from({length:60},()=>({a:Math.random()*6.28,v:Math.random()*4+1,life:1,col:'hsl('+Math.floor(Math.random()*360)+',90%,70%)'}))})}
-setInterval(fire,1800);
+function fire(){fires.push({x:Math.random()*W,y:H*0.3+Math.random()*120,parts:Array.from({length:50},()=>({a:Math.random()*6.28,v:Math.random()*4+1,life:1,col:'hsl('+Math.floor(Math.random()*360)+',90%,70%)'}))})}
+setInterval(fire,2000);
 
 function make(){
-  let o=document.createElement('canvas');o.width=280;o.height=340;let oc=o.getContext('2d');
-  // crop photo to fit, so face is not squashed
-  let iw=img.width, ih=img.height, s=Math.max(280/iw,340/ih);
-  let nw=iw*s, nh=ih*s;
-  oc.drawImage(img,(280-nw)/2,(340-nh)/2,nw,nh);
-  let d=oc.getImageData(0,0,280,340).data;pts=[];
-  for(let y=0;y<340;y+=3)for(let xx=0;xx<280;xx+=3){
-    let k=(y*280+xx)*4;
-    if(d[k+3]>10) pts.push({x:(xx-140)*1.3+W/2, y:(y-170)*1.3+H/2+20, c:'rgb('+d[k]+','+d[k+1]+','+d[k+2]+')'});
+  let o=document.createElement('canvas');o.width=300;o.height=360;let oc=o.getContext('2d');
+  let iw=img.width, ih=img.height, s=Math.max(300/iw,360/ih);
+  oc.drawImage(img,(300-iw*s)/2,(360-ih*s)/2,iw*s,ih*s);
+  let d=oc.getImageData(0,0,300,360).data; pts=[];
+  for(let y=0;y<360;y+=3)for(let xx=0;xx<300;xx+=3){
+    let k=(y*300+xx)*4;
+    if(d[k+3]>10) pts.push({x:(xx-150)*1.45+W/2, y:(y-180)*1.45+H/2+15, c:'rgb('+d[k]+','+d[k+1]+','+d[k+2]+')'});
   }
 }
 let t=new Image();t.onload=()=>{img=t;make()};t.src='her-photo.jpg?t='+Date.now();
 
 function city(){
   x.fillStyle='#0a0620';x.fillRect(0,H-90,W,90);
-  x.fillStyle='#150a35';
-  for(let bx=0;bx<W;bx+=45){let bh=30+Math.random()*40; x.fillRect(bx,H-90-bh,35,bh);}
+  x.fillStyle='#140a30';
+  for(let bx=0;bx<W;bx+=45){let bh=25+((bx*37)%50); x.fillRect(bx,H-90-bh,35,bh);}
 }
 
 function loop(){
-  timer++; rot+=0.008;
-  // NO big explosion - just sphere -> face -> sphere, like video but clean
-  if(timer===220) setFace();
-  if(timer===600){timer=0; setBall();}
-  if(timer<220) setBall(); // keep spinning
+  timer++; rot+=0.012;
+  // TIMING LIKE VIDEO: sphere spins 3s -> morph to face 6s -> back to sphere
+  if(timer===180){mode='face'; setFace();}
+  if(timer===600){mode='sphere'; timer=0;}
 
-  x.fillStyle='rgba(5,0,20,0.35)';x.fillRect(0,0,W,H);
+  x.fillStyle='rgba(8,0,24,0.35)';x.fillRect(0,0,W,H);
   city();
-  fires.forEach(f=>{f.parts.forEach(pt=>{pt.life-=0.015;pt.x=f.x+Math.cos(pt.a)*pt.v*pt.life*20;pt.y=f.y+Math.sin(pt.a)*pt.v*pt.life*20;if(pt.life>0){x.fillStyle=pt.col;x.beginPath();x.arc(pt.x,pt.y,2,0,6.29);x.fill()}})});
+  fires.forEach(f=>{f.parts.forEach(pt=>{pt.life-=0.02;pt.x=f.x+Math.cos(pt.a)*pt.v*pt.life*18;pt.y=f.y+Math.sin(pt.a)*pt.v*pt.life*18;if(pt.life>0){x.fillStyle=pt.col;x.beginPath();x.arc(pt.x,pt.y,2,0,6.29);x.fill()}})});
 
-  x.font='9px monospace'; x.textAlign='center';
-  P.forEach(p=>{p.x+=(p.tx-p.x)*0.05; p.y+=(p.ty-p.y)*0.05; x.fillStyle=p.col; x.fillText(p.ch,p.x,p.y);});
+  let cos=Math.cos(rot), sin=Math.sin(rot);
+  P.forEach(p=>{
+    if(mode==='sphere'){
+      // REAL 3D SPIN: rotate around Y, then project
+      let rx=p.sx*cos + p.sz*sin;
+      let rz=-p.sx*sin + p.sz*cos;
+      p.tx=W/2 + rx*190;
+      p.ty=H/2-20 + p.sy*190;
+      // dots in front are bigger/brighter, back are smaller/darker = 3D feel
+      p.s=1 + (rz+1)*1.2;
+      p.col='rgba(255,'+Math.floor(170+rz*60)+','+Math.floor(200+rz*30)+',0.9)';
+      p.x+=(p.tx-p.x)*0.08; p.y+=(p.ty-p.y)*0.08;
+    } else {
+      // smooth melt to face
+      p.x+=(p.tx-p.x)*0.045; p.y+=(p.ty-p.y)*0.045;
+      p.s+=(1.6-p.s)*0.05;
+    }
+    x.fillStyle=p.col; x.beginPath(); x.arc(p.x,p.y,p.s,0,6.29); x.fill();
+  });
   requestAnimationFrame(loop);
 }
 loop();
