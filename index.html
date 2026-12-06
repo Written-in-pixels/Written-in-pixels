@@ -5,67 +5,58 @@
 <title>KADZO</title>
 <style>
 body{margin:0;background:#050014;overflow:hidden;font-family:Arial}
-h1{text-align:center;color:white;font-size:55px;margin:10px 0 0;text-shadow:0 0 20px #ff5ea8}
-p{text-align:center;color:#a5ff7a;margin:0}
+h1{text-align:center;color:white;font-size:50px;margin:8px 0 0;position:relative;z-index:2}
+p{text-align:center;color:#a5ff7a;margin:0;position:relative;z-index:2}
 canvas{position:fixed;inset:0}
-.btns{position:fixed;bottom:15px;left:0;right:0;text-align:center}
-button{background:#222;color:#fff;border:1px solid #fff;padding:10px 15px;border-radius:20px}
-#msg{text-align:center;color:yellow}
+#name{position:fixed;bottom:70px;left:30px;color:white;font-size:42px;font-weight:bold;letter-spacing:5px;z-index:2;text-shadow:0 0 20px #ff5ea8}
 </style>
 </head>
 <body>
 <h1>KADZO</h1>
 <p>And somehow it turned interesting...</p>
-<div id="msg">Loading...</div>
+<div id="name">KADZO</div>
 <canvas id="c"></canvas>
-<div class="btns">
-<button onclick="mode='face';show()">Portrait ✨</button>
-<button onclick="mode='ball';show()">Sphere</button>
-<button onclick="mode='heart';show()">Heart ❤️</button>
-</div>
 <script>
 let c=document.getElementById('c'),x=c.getContext('2d');
-let W,H,mode='face',pts=[],img=null;
-function size(){W=c.width=innerWidth;H=c.height=innerHeight}
-size();addEventListener('resize',size);
-let P=[];
-for(let i=0;i<5000;i++)P.push({x:Math.random()*W,y:Math.random()*H,tx:Math.random()*W,ty:Math.random()*H,col:'#fff',s:Math.random()*2+1});
-function show(){
- if(mode==='ball'){
-  P.forEach((p,i)=>{let a=i/P.length*Math.PI*2,b=Math.acos(1-2*i/P.length);p.tx=W/2+Math.sin(b)*Math.cos(a)*200;p.ty=H/2+Math.sin(b)*Math.sin(a)*200;p.col='hsl('+i%360+',80%,70%)'});
- }else if(mode==='heart'){
-  P.forEach(p=>{let t=Math.random()*6.28;let hx=16*Math.pow(Math.sin(t),3);let hy=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));p.tx=W/2+hx*10;p.ty=H/2+hy*10;p.col='#ff5ea8'});
- }else if(mode==='face'){
-  if(!pts.length){document.getElementById('msg').innerText='Photo not found yet';return}
-  P.forEach((p,i)=>{let q=pts[i%pts.length];p.tx=q.x;p.ty=q.y;p.col=q.c});
- }
+let W,H;function size(){W=c.width=innerWidth;H=c.height=innerHeight}size();addEventListener('resize',size);
+let P=[],pts=[],img=null,mode='ball',timer=0;
+for(let i=0;i<6000;i++)P.push({x:Math.random()*W,y:Math.random()*H,tx:0,ty:0,col:'#fff',s:Math.random()*2+1});
+function setBall(){
+ P.forEach((p,i)=>{let a=i/P.length*Math.PI*2,b=Math.acos(1-2*i/P.length);
+ p.tx=W/2+Math.sin(b)*Math.cos(a)*180;p.ty=H/2-20+Math.sin(b)*Math.sin(a)*180;p.col='hsl('+(280+i%60)+',70%,75%)'});
 }
+function setFace(){
+ if(!pts.length)return;
+ P.forEach((p,i)=>{let q=pts[i%pts.length];p.tx=q.x;p.ty=q.y;p.col=q.c});
+}
+setBall();
+let fires=[];
+function fire(){fires.push({x:Math.random()*W,y:H*0.3+Math.random()*100,parts:Array.from({length:60},()=>({a:Math.random()*6.28,v:Math.random()*4+1,life:1, col:'hsl('+Math.floor(Math.random()*360)+',90%,70%)'}))})}
+setInterval(fire,1800);
 function make(){
- if(!img)return;
- let o=document.createElement('canvas');o.width=300;o.height=380;let oc=o.getContext('2d');
- oc.drawImage(img,0,0,300,380);
- let d=oc.getImageData(0,0,300,380).data;pts=[];
- for(let y=0;y<380;y+=3)for(let xx=0;xx<300;xx+=3){
-  let k=(y*300+xx)*4;
-  pts.push({x:(xx-150)*2.2+W/2,y:(y-190)*2.2+H/2+20,c:'rgb('+d[k]+','+d[k+1]+','+d[k+2]+')'});
- }
- document.getElementById('msg').innerText='Found photo! '+pts.length+' dots';
- show();
+ let o=document.createElement('canvas');o.width=280;o.height=340;let oc=o.getContext('2d');
+ oc.drawImage(img,0,0,280,340);let d=oc.getImageData(0,0,280,340).data;pts=[];
+ for(let y=0;y<340;y+=3)for(let xx=0;xx<280;xx+=3){let k=(y*280+xx)*4;if(d[k+3]>10)pts.push({x:(xx-140)*1.5+W/2,y:(y-170)*1.5+H/2+20,c:'rgb('+d[k]+','+d[k+1]+','+d[k+2]+')'});}
 }
-let names=['her-photo.jpg','photo.jpg','photo.JPG','photo.png'];
-let n=0;
-function tryNext(){
- if(n>=names.length){document.getElementById('msg').innerText='No photo file found - rename it to photo.jpg';mode='ball';show();return}
- document.getElementById('msg').innerText='Trying '+names[n];
- let t=new Image();
- t.onload=()=>{img=t;make()};
- t.onerror=()=>{n++;tryNext()};
- t.src=names[n]+'?t='+Date.now();
-}
+let names=['her-photo.jpg','photo.jpg','photo.png'];
+let n=0;function tryNext(){if(n>=names.length)return;let t=new Image();t.onload=()=>{img=t;make()};t.onerror=()=>{n++;tryNext()};t.src=names[n]+'?t='+Date.now();}
 tryNext();
+function city(){
+ x.fillStyle='#0a0620';x.fillRect(0,H-90,W,90);
+ x.fillStyle='#150a35';
+ for(let bx=0;bx<W;bx+=45){let bh=30+Math.random()*50; // will flicker, ok
+ x.fillRect(bx,H-90-bh,35,bh);
+ x.fillStyle='#ffcc66';for(let wy=0;wy<bh;wy+=12)for(let wx=0;wx<30;wx+=10)if(Math.random()>0.5)x.fillRect(bx+3+wx,H-90-bh+5+wy,3,4);
+ x.fillStyle='#150a35';}
+}
 function loop(){
- x.fillStyle='rgba(5,0,20,0.35)';x.fillRect(0,0,W,H);
- P.forEach(p=>{p.x+=(p.tx-p.x)*0.08;p.y+=(p.ty-p.y)*0.08;x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.s,0,6.29);x.fill()});
+ timer++;
+ if(timer===200)mode='face',setFace();
+ if(timer===700)mode='ball',setBall(),timer=0;
+ x.fillStyle='rgba(5,0,20,0.3)';x.fillRect(0,0,W,H);
+ city();
+ fires.forEach(f=>{f.parts.forEach(pt=>{pt.life-=0.015;pt.x=f.x+Math.cos(pt.a)*pt.v*pt.life*20;pt.y=f.y+Math.sin(pt.a)*pt.v*pt.life*20;if(pt.life>0){x.fillStyle=pt.col;x.beginPath();x.arc(pt.x,pt.y,2,0,6.29);x.fill()}})});
+ P.forEach(p=>{p.x+=(p.tx-p.x)*0.05;p.y+=(p.ty-p.y)*0.05;x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.s,0,6.29);x.fill()});
  requestAnimationFrame(loop);
 }
 loop();
