@@ -1,6 +1,6 @@
 (() => {
   const PHOTO_FILE = "her-photo.jpg";
-  const CHARS = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#", "=", ";", ":"];
+  const CHARS = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#", "."];
 
   let img = new Image();
   let ready = false;
@@ -26,7 +26,7 @@
     stage.style.width = "100vw";
     stage.style.height = "100vh";
     stage.style.zIndex = "9999";
-    stage.style.background = "#05070d";
+    stage.style.background = "#000000";
     document.body.appendChild(stage);
 
     return stage;
@@ -45,12 +45,12 @@
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
 
-    const maxW = Math.min(canvas.width * 0.72, 420);
-    const maxH = canvas.height * 0.72;
+    const maxW = Math.min(canvas.width * 0.68, 440);
+    const maxH = canvas.height * 0.75;
     const scale = Math.min(maxW / img.width, maxH / img.height);
 
-    const drawW = Math.max(40, Math.floor(img.width * scale));
-    const drawH = Math.max(40, Math.floor(img.height * scale));
+    const drawW = Math.max(50, Math.floor(img.width * scale));
+    const drawH = Math.max(50, Math.floor(img.height * scale));
     const startX = Math.floor((canvas.width - drawW) / 2);
     const startY = Math.floor((canvas.height - drawH) / 2);
 
@@ -61,11 +61,13 @@
     sampleCtx.drawImage(img, 0, 0, drawW, drawH);
 
     const data = sampleCtx.getImageData(0, 0, drawW, drawH).data;
-    const step = 7;
+
+    // Wider gap creates spaced-out code characters like the reference image
+    const gap = 11;
     const glyphs = [];
 
-    for (let y = 0; y < drawH; y += step) {
-      for (let x = 0; x < drawW; x += step) {
+    for (let y = gap; y < drawH - gap; y += gap) {
+      for (let x = gap; x < drawW - gap; x += gap) {
         const i = (y * drawW + x) * 4;
         const r = data[i];
         const g = data[i + 1];
@@ -73,26 +75,43 @@
         const a = data[i + 3];
         const lum = (r + g + b) / 3;
 
-        if (a > 90 && lum > 38) {
+        // Check neighbor brightness to highlight facial features, hair, and edges
+        const rightIdx = (y * drawW + (x + gap)) * 4;
+        const downIdx = ((y + gap) * drawW + x) * 4;
+        const rightLum = (data[rightIdx] + data[rightIdx + 1] + data[rightIdx + 2]) / 3;
+        const downLum = (data[downIdx] + data[downIdx + 1] + data[downIdx + 2]) / 3;
+        const edgeStrength = Math.abs(lum - rightLum) + Math.abs(lum - downLum);
+
+        if (a > 90 && (lum > 75 || edgeStrength > 32)) {
+          const warmth = Math.min(1, lum / 220);
+          const red = Math.round(215 + warmth * 40);
+          const green = Math.round(180 + warmth * 55);
+          const blue = Math.round(145 + warmth * 65);
+
           glyphs.push({
             x: Math.random() * canvas.width,
             y: Math.random() * canvas.height,
             tx: startX + x,
             ty: startY + y,
             ch: CHARS[Math.floor(Math.random() * CHARS.length)],
-            color: `rgb(${Math.min(255, r + 40)}, ${Math.min(255, g + 28)}, ${Math.min(255, b + 20)})`,
-            size: 9,
-            speed: 0.012 + Math.random() * 0.012
+            color: `rgba(${red}, ${green}, ${blue}, 0.92)`,
+            size: lum > 145 ? 11 : 9,
+            // Very slow pull so characters drift together gradually
+            speed: 0.0035 + Math.random() * 0.0035,
+            phase: Math.random() * Math.PI * 2
           });
         }
       }
     }
 
-    ctx.fillStyle = "#05070d";
+    ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+    let tick = 0;
+
     function frame() {
-      ctx.fillStyle = "rgba(5, 7, 13, 0.2)";
+      tick += 0.02;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       ctx.textAlign = "center";
@@ -100,14 +119,21 @@
 
       for (let i = 0; i < glyphs.length; i++) {
         const g = glyphs[i];
-        g.x += (g.tx - g.x) * g.speed;
-        g.y += (g.ty - g.y) * g.speed;
+        const distX = g.tx - g.x;
+        const distY = g.ty - g.y;
+        const dist = Math.hypot(distX, distY);
 
-        if (Math.random() < 0.015) {
+        // Gentle sway while far away, slowing down as it approaches her face
+        const sway = dist > 25 ? Math.sin(tick + g.phase) * 0.35 : 0;
+
+        g.x += distX * g.speed + sway;
+        g.y += distY * g.speed;
+
+        if (Math.random() < 0.008) {
           g.ch = CHARS[Math.floor(Math.random() * CHARS.length)];
         }
 
-        ctx.font = `bold ${g.size}px monospace`;
+        ctx.font = `600 ${g.size}px monospace`;
         ctx.fillStyle = g.color;
         ctx.fillText(g.ch, g.x, g.y);
       }
