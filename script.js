@@ -1,170 +1,109 @@
-const canvas = document.getElementById("portrait");
-const ctx = canvas.getContext("2d");
+const canvas = document.getElementById("canvas");
+const ctx = canvas ? canvas.getContext("2d") : null;
+const btn = document.getElementById("startBtn") || document.querySelector("button");
 
-const stage = document.querySelector(".stage");
-const button = document.getElementById("reveal");
-
-const photo = new Image();
-photo.src = "her-photo.jpg";
-
+const codeChars = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#", "=", ";"];
 let particles = [];
-let startTime = 0;
+let animationId = null;
+let imageLoaded = false;
 
-function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const img = new Image();
+img.crossOrigin = "anonymous";
+img.src = "her-photo.jpg";
 
-  canvas.width = window.innerWidth * dpr;
-  canvas.height = window.innerHeight * dpr;
+img.onload = () => {
+  imageLoaded = true;
+};
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  if (photo.complete && photo.naturalWidth) {
-    createParticles();
-  }
+function resizeCanvas() {
+  if (!canvas) return;
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
 }
 
-function createParticles() {
-  const off = document.createElement("canvas");
-  const sample = off.getContext("2d");
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
 
-  const sx = photo.width * 0.49;
-  const sy = photo.height * 0.31;
-  const sw = photo.width * 0.51;
-  const sh = photo.height * 0.67;
-
-  const targetW = Math.min(
-    window.innerWidth * 0.78,
-    window.innerHeight * 0.66 * sw / sh
-  );
-
-  const targetH = targetW * sh / sw;
-
-  const left = (window.innerWidth - targetW) / 2;
-  const top = Math.max(
-    window.innerHeight * 0.17,
-    (window.innerHeight - targetH) / 2 +
-    window.innerHeight * 0.04
-  );
-
-  const w = 260;
-  const h = Math.floor(w * sh / sw);
-
-  off.width = w;
-  off.height = h;
-
-  sample.drawImage(
-    photo, sx, sy, sw, sh,
-    0, 0, w, h
-  );
-
-  const pixels = sample.getImageData(
-    0, 0, w, h
-  ).data;
-
+function buildCodeParticles() {
   particles = [];
+  const tempCanvas = document.createElement("canvas");
+  const tempCtx = tempCanvas.getContext("2d");
 
-  for (let y = 0; y < h; y += 3) {
-    for (let x = 0; x < w; x += 3) {
+  const maxWidth = Math.min(canvas.width * 0.72, 460);
+  const maxHeight = canvas.height * 0.72;
+  const scale = Math.min(maxWidth / img.width, maxHeight / img.height);
 
-      const i = (y * w + x) * 4;
+  const drawW = Math.floor(img.width * scale);
+  const drawH = Math.floor(img.height * scale);
+  const offsetX = Math.floor((canvas.width - drawW) / 2);
+  const offsetY = Math.floor((canvas.height - drawH) / 2);
 
-      const r = pixels[i];
-      const g = pixels[i + 1];
-      const b = pixels[i + 2];
+  tempCanvas.width = drawW;
+  tempCanvas.height = drawH;
+  tempCtx.drawImage(img, 0, 0, drawW, drawH);
 
-      const brightness =
-        (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+  const pixels = tempCtx.getImageData(0, 0, drawW, drawH).data;
+  const gap = 7; // Spacing between characters (smaller = more detail, slower on weak devices)
 
-      if (brightness < 0.075) continue;
+  for (let y = 0; y < drawH; y += gap) {
+    for (let x = 0; x < drawW; x += gap) {
+      const idx = (y * drawW + x) * 4;
+      const r = pixels[idx];
+      const g = pixels[idx + 1];
+      const b = pixels[idx + 2];
+      const a = pixels[idx + 3];
 
-      particles.push({
-        x: left + x / w * targetW,
-        y: top + y / h * targetH,
-        startX: Math.random() * window.innerWidth,
-        startY: Math.random() * window.innerHeight,
-        size: 0.55 + brightness * 1.2,
-        opacity: 0.35 + brightness * 0.65
-      });
+      const brightness = (r + g + b) / 3;
+      if (a > 80 && brightness > 35) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          tx: offsetX + x,
+          ty: offsetY + y,
+          char: codeChars[Math.floor(Math.random() * codeChars.length)],
+          color: `rgb(${Math.min(255, r + 35)}, ${Math.min(255, g + 25)}, ${Math.min(255, b + 20)})`,
+          size: Math.max(8, gap + 1),
+          ease: 0.018 + Math.random() * 0.014 // Slow, gradual pull toward her face
+        });
+      }
     }
   }
 }
 
-function ease(t) {
-  return 1 - Math.pow(1 - t, 3);
-}
+function animate() {
+  if (!ctx) return;
+  ctx.fillStyle = "rgba(8, 10, 18, 0.22)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-function animate(now) {
-  ctx.clearRect(
-    0, 0,
-    window.innerWidth,
-    window.innerHeight
-  );
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
 
-  const progress = Math.min(
-    1,
-    (now - startTime) / 5200
-  );
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    p.x += (p.tx - p.x) * p.ease;
+    p.y += (p.ty - p.y) * p.ease;
 
-  const movement = ease(progress);
-
-  for (const p of particles) {
-
-    const x = p.startX +
-      (p.x - p.startX) * movement;
-
-    const y = p.startY +
-      (p.y - p.startY) * movement;
-
-    const glow = Math.sin(
-      now * 0.001 + p.x * 0.03
-    ) * 0.6;
-
-    ctx.beginPath();
-
-    ctx.arc(
-      x + glow,
-      y,
-      p.size,
-      0,
-      Math.PI * 2
-    );
-
-    ctx.fillStyle =
-      `rgba(255, 224, 199, ${p.opacity})`;
-
-    ctx.shadowBlur = 5;
-    ctx.shadowColor = "#f4c7a5";
-
-    ctx.fill();
+    ctx.font = `600 ${p.size}px monospace`;
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.char, p.x, p.y);
   }
 
-  ctx.shadowBlur = 0;
-
-  if (progress < 1) {
-    requestAnimationFrame(animate);
-  } else {
-    stage.classList.add("finished");
-  }
+  animationId = requestAnimationFrame(animate);
 }
 
-function reveal() {
-  if (!photo.complete || !photo.naturalWidth) {
+function startEffect() {
+  if (!imageLoaded) {
     alert("Please wait for the photograph to load.");
     return;
   }
-
-  createParticles();
-
-  stage.classList.add("started");
-  stage.classList.remove("finished");
-
-  startTime = performance.now();
-
-  requestAnimationFrame(animate);
+  resizeCanvas();
+  buildCodeParticles();
+  if (animationId) cancelAnimationFrame(animationId);
+  ctx.fillStyle = "#080a12";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  animate();
 }
 
-photo.onload = resize;
-
-button.addEventListener("click", reveal);
-
-window.addEventListener("resize", resize);
+if (btn) {
+  btn.addEventListener("click", startEffect);
+}
