@@ -1,0 +1,74 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #050509;
+  color: white;
+  font-family: Arial, sans-serif;
+  overflow: hidden;
+}
+
+.stage {
+  height: 100vh;
+  width: 100%;
+  position: relative;
+  background: radial-gradient(
+    circle,
+    #19121d,
+    #050509 75%
+  );
+}
+
+canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.intro {
+  position: absolute;
+  top: 10%;
+  left: 7%;
+  z-index: 2;
+  transition: 1s;
+}
+
+.intro p {
+  color: #d9b79e;
+  letter-spacing: 4px;
+  font-size: 11px;
+}
+
+h1 {
+  font-size: clamp(35px, 7vw, 65px);
+  line-height: 1;
+}
+
+button {
+  background: transparent;
+  border: 1px solid #d9b79e;
+  color: white;
+  border-radius: 30px;
+  padding: 14px 22px;
+  cursor: pointer;
+}
+
+.caption {
+  position: absolute;
+  bottom: 8%;
+  width: 100%;
+  text-align: center;
+  letter-spacing: 2px;
+  opacity: 0;
+  transition: 2s;
+}
+
+.stage.started .intro {
+  opacity: 0;
+}
+
+.stage.finished .caption {
+  opacity: 1;
+}
