@@ -1,27 +1,228 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Written in Pixels ❤️</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Written in Pixels</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      color: #f3e6d8;
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+    }
+    #intro {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: #000000;
+      z-index: 10;
+      transition: opacity 1s ease;
+    }
+    #intro.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    h1 {
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 600;
+      letter-spacing: 1px;
+      margin-bottom: 24px;
+      color: #f7ead9;
+    }
+    #startBtn {
+      background: transparent;
+      color: #f7ead9;
+      border: 1px solid rgba(247, 234, 217, 0.55);
+      padding: 12px 28px;
+      font-size: 1rem;
+      font-family: inherit;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.3s ease, transform 0.2s ease;
+    }
+    #startBtn:hover {
+      background: rgba(247, 234, 217, 0.12);
+      transform: scale(1.03);
+    }
+    #status {
+      margin-top: 14px;
+      font-size: 0.85rem;
+      color: rgba(247, 234, 217, 0.6);
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+  </style>
 </head>
 <body>
+  <div id="intro">
+    <h1>Some people are worth every pixel.</h1>
+    <button id="startBtn">Watch it happen</button>
+    <div id="status">Loading portrait data...</div>
+  </div>
 
-  <main class="stage">
-    <canvas id="portrait"></canvas>
+  <canvas id="scene"></canvas>
 
-    <div class="intro" id="intro">
-      <p>A LITTLE SOMETHING, MADE FOR YOU</p>
-      <h1>Some people are<br>worth every pixel.</h1>
-      <button id="reveal">Watch it happen ✨</button>
-    </div>
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const intro = document.getElementById("intro");
+    const startBtn = document.getElementById("startBtn");
+    const statusText = document.getElementById("status");
 
-    <div class="caption" id="caption">
-      Every little piece found its way to you. ❤️
-    </div>
-  </main>
+    const CODE_CHARS = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#", ".", ";", ":"];
+    let particles = [];
+    let imageReady = false;
+    let running = false;
 
-  <script src="script.js"></script>
+    const img = new Image();
+    img.src = "her-photo.jpg?t=" + Date.now();
+
+    img.onload = () => {
+      imageReady = true;
+      statusText.textContent = "Ready";
+    };
+
+    img.onerror = () => {
+      statusText.textContent = "Could not load her-photo.jpg";
+    };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function buildPortrait() {
+      particles = [];
+
+      const maxW = Math.min(canvas.width * 0.72, 460);
+      const maxH = canvas.height * 0.78;
+      const scale = Math.min(maxW / img.width, maxH / img.height);
+
+      const drawW = Math.floor(img.width * scale);
+      const drawH = Math.floor(img.height * scale);
+      const offsetX = Math.floor((canvas.width - drawW) / 2);
+      const offsetY = Math.floor((canvas.height - drawH) / 2);
+
+      const off = document.createElement("canvas");
+      const offCtx = off.getContext("2d");
+      off.width = drawW;
+      off.height = drawH;
+      offCtx.drawImage(img, 0, 0, drawW, drawH);
+
+      const pixels = offCtx.getImageData(0, 0, drawW, drawH).data;
+
+      // Spacing between characters so each glyph is distinct like the reference
+      const gap = 10;
+
+      for (let y = gap; y < drawH - gap; y += gap) {
+        for (let x = gap; x < drawW - gap; x += gap) {
+          const i = (y * drawW + x) * 4;
+          const r = pixels[i];
+          const g = pixels[i + 1];
+          const b = pixels[i + 2];
+          const a = pixels[i + 3];
+
+          const brightness = (r + g + b) / 3;
+
+          // Edge detection to trace eyes, lips, jawline, and hair strands clearly
+          const rightI = (y * drawW + (x + gap)) * 4;
+          const downI = ((y + gap) * drawW + x) * 4;
+          const rightB = (pixels[rightI] + pixels[rightI + 1] + pixels[rightI + 2]) / 3;
+          const downB = (pixels[downI] + pixels[downI + 1] + pixels[downI + 2]) / 3;
+          const edge = Math.abs(brightness - rightB) + Math.abs(brightness - downB);
+
+          if (a > 100 && (brightness > 68 || edge > 28)) {
+            const level = Math.min(1, brightness / 230);
+            const cr = Math.round(210 + level * 45);
+            const cg = Math.round(175 + level * 58);
+            const cb = Math.round(145 + level * 65);
+
+            // Spawn scattered across the entire screen
+            particles.push({
+              x: Math.random() * canvas.width,
+              y: Math.random() * canvas.height,
+              tx: offsetX + x,
+              ty: offsetY + y,
+              char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
+              color: `rgba(${cr}, ${cg}, ${cb}, ${0.45 + level * 0.55})`,
+              size: brightness > 150 ? 11 : 9,
+              // Very slow drift speed so the formation takes ~12-15 seconds
+              ease: 0.0022 + Math.random() * 0.0022,
+              swayOffset: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      }
+    }
+
+    let time = 0;
+    function loop() {
+      if (!running) return;
+      time += 0.015;
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Gentle floating motion while far away, locking smoothly as it nears her face
+        const driftX = dist > 20 ? Math.cos(time + p.swayOffset) * 0.45 : 0;
+        const driftY = dist > 20 ? Math.sin(time + p.swayOffset) * 0.45 : 0;
+
+        p.x += dx * p.ease + driftX;
+        p.y += dy * p.ease + driftY;
+
+        if (dist > 15 && Math.random() < 0.01) {
+          p.char = CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+        }
+
+        ctx.font = `600 ${p.size}px monospace`;
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.char, p.x, p.y);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (!imageReady) {
+        alert("Please wait a moment for her-photo.jpg to finish loading.");
+        return;
+      }
+      intro.classList.add("hidden");
+      buildPortrait();
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      running = true;
+      loop();
+    });
+  </script>
 </body>
 </html>
