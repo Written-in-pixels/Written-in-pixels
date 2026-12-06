@@ -1,111 +1,74 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KADZO - Particle Portrait</title>
+<title>KADZO</title>
 <style>
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{background:#050014;overflow:hidden;font-family:Arial,sans-serif}
-  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-  .ui{position:fixed;top:14px;left:0;right:0;text-align:center;z-index:10;pointer-events:none}
-  .ui h1{color:#fff;font-size:clamp(36px,8vw,62px);letter-spacing:4px;text-shadow:0 0 25px #ff5ea8,0 0 10px #fff}
-  .ui p{color:#a5ff7a;font-size:14px;margin-top:2px}
-  #status{position:fixed;top:108px;left:0;right:0;text-align:center;color:#ffcc00;font-size:13px;z-index:20;pointer-events:none;background:rgba(0,0,0,0.4)}
-  .controls{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;padding:0 10px}
-  button,label{background:#1a1033;color:#fff;border:1px solid #ffffff33;padding:10px 16px;border-radius:999px;cursor:pointer;font-size:14px}
-  button:hover,label:hover{background:#ff5ea8}
-  input[type=file]{display:none}
-  #nameInput{background:#1a1033;color:#fff;border:1px solid #ffffff33;padding:10px 14px;border-radius:999px;outline:none;text-align:center;text-transform:uppercase;width:150px}
+body{margin:0;background:#050014;overflow:hidden;font-family:Arial}
+h1{text-align:center;color:white;font-size:55px;margin:10px 0 0;text-shadow:0 0 20px #ff5ea8}
+p{text-align:center;color:#a5ff7a;margin:0}
+canvas{position:fixed;inset:0}
+.btns{position:fixed;bottom:15px;left:0;right:0;text-align:center}
+button{background:#222;color:#fff;border:1px solid #fff;padding:10px 15px;border-radius:20px}
+#msg{text-align:center;color:yellow}
 </style>
 </head>
 <body>
-
-<div class="ui">
-  <h1 id="titleName">KADZO</h1>
-  <p>And somehow it turned interesting...</p>
+<h1>KADZO</h1>
+<p>And somehow it turned interesting...</p>
+<div id="msg">Loading...</div>
+<canvas id="c"></canvas>
+<div class="btns">
+<button onclick="mode='face';show()">Portrait ✨</button>
+<button onclick="mode='ball';show()">Sphere</button>
+<button onclick="mode='heart';show()">Heart ❤️</button>
 </div>
-<div id="status">Loading Kadzo...</div>
-
-<canvas id="canvas"></canvas>
-
-<div class="controls">
-  <button onclick="setMode('explode')">Explode 💥</button>
-  <button onclick="setMode('sphere')">Sphere</button>
-  <button onclick="setMode('face')">Portrait ✨</button>
-  <button onclick="setMode('heart')">Heart ❤️</button>
-  <label for="photo">Upload Kadzo Photo 📸</label>
-  <input type="file" id="photo" accept="image/*">
-  <input id="nameInput" placeholder="KADZO" oninput="updateName(this.value)">
-</div>
-
 <script>
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-const statusEl = document.getElementById('status');
-let W, H, particles = [], fireworks = [];
-let mode = 'face';
-let targetPoints = [];
-let img = null;
-
-function setStatus(t){ statusEl.textContent = t; }
-function resize(){
-  W = canvas.width = window.innerWidth;
-  H = canvas.height = window.innerHeight;
+let c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,mode='face',pts=[],img=null;
+function size(){W=c.width=innerWidth;H=c.height=innerHeight}
+size();addEventListener('resize',size);
+let P=[];
+for(let i=0;i<5000;i++)P.push({x:Math.random()*W,y:Math.random()*H,tx:Math.random()*W,ty:Math.random()*H,col:'#fff',s:Math.random()*2+1});
+function show(){
+ if(mode==='ball'){
+  P.forEach((p,i)=>{let a=i/P.length*Math.PI*2,b=Math.acos(1-2*i/P.length);p.tx=W/2+Math.sin(b)*Math.cos(a)*200;p.ty=H/2+Math.sin(b)*Math.sin(a)*200;p.col='hsl('+i%360+',80%,70%)'});
+ }else if(mode==='heart'){
+  P.forEach(p=>{let t=Math.random()*6.28;let hx=16*Math.pow(Math.sin(t),3);let hy=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));p.tx=W/2+hx*10;p.ty=H/2+hy*10;p.col='#ff5ea8'});
+ }else if(mode==='face'){
+  if(!pts.length){document.getElementById('msg').innerText='Photo not found yet';return}
+  P.forEach((p,i)=>{let q=pts[i%pts.length];p.tx=q.x;p.ty=q.y;p.col=q.c});
+ }
 }
-window.addEventListener('resize', resize);
-resize();
-
-class Particle{
-  constructor(){ this.reset(); }
-  reset(){
-    this.x = Math.random()*W;
-    this.y = Math.random()*H;
-    this.vx = (Math.random()-0.5)*2;
-    this.vy = (Math.random()-0.5)*2;
-    this.size = Math.random()*2.2+0.8;
-    this.tx = this.x; this.ty = this.y;
-    this.color = '#fff';
-    this.speed = 0.06 + Math.random()*0.05;
-  }
-  update(){
-    if(mode==='explode'){
-      this.x += this.vx*2.4; this.y += this.vy*2.4;
-      this.vx*=0.99; this.vy*=0.99;
-      if(this.x<0||this.x>W||this.y<0||this.y>H) this.reset();
-    } else {
-      this.x += (this.tx - this.x)*this.speed;
-      this.y += (this.ty - this.y)*this.speed;
-    }
-  }
-  draw(){
-    ctx.fillStyle = this.color;
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
-    ctx.fill();
-  }
+function make(){
+ if(!img)return;
+ let o=document.createElement('canvas');o.width=300;o.height=380;let oc=o.getContext('2d');
+ oc.drawImage(img,0,0,300,380);
+ let d=oc.getImageData(0,0,300,380).data;pts=[];
+ for(let y=0;y<380;y+=3)for(let xx=0;xx<300;xx+=3){
+  let k=(y*300+xx)*4;
+  pts.push({x:(xx-150)*2.2+W/2,y:(y-190)*2.2+H/2+20,c:'rgb('+d[k]+','+d[k+1]+','+d[k+2]+')'});
+ }
+ document.getElementById('msg').innerText='Found photo! '+pts.length+' dots';
+ show();
 }
-for(let i=0;i<8000;i++) particles.push(new Particle());
-
-function buildFromImage(){
-  if(!img) return;
-  const off = document.createElement('canvas');
-  const octx = off.getContext('2d');
-  // Use a TALL portrait box - perfect for her selfie
-  const sizeW = 380, sizeH = 480;
-  off.width = sizeW; off.height = sizeH;
-  const iw = img.width, ih = img.height;
-  // Cover - crop sides, keep face full
-  const s = Math.max(sizeW/iw, sizeH/ih);
-  const nw = iw*s, nh = ih*s;
-  octx.drawImage(img, (sizeW-nw)/2, (sizeH-nh)/2, nw, nh);
-  const data = octx.getImageData(0,0,sizeW,sizeH).data;
-  targetPoints = [];
-  for(let y=0;y<sizeH;y+=2){
-    for(let x=0;x<sizeW;x+=2){
-      const idx = (y*sizeW+x)*4;
-      if(data[idx+3] < 10) continue;
-      const r=data[idx], g=data[idx+1], b=data[idx+2];
-      // Use EVERY pixel now - no dark filter, so her hair/face stays
-      const scale = Math.min(W,H) / 520;
-      const px = (x - sizeW/2) *
+let names=['her-photo.jpg','photo.jpg','photo.JPG','photo.png'];
+let n=0;
+function tryNext(){
+ if(n>=names.length){document.getElementById('msg').innerText='No photo file found - rename it to photo.jpg';mode='ball';show();return}
+ document.getElementById('msg').innerText='Trying '+names[n];
+ let t=new Image();
+ t.onload=()=>{img=t;make()};
+ t.onerror=()=>{n++;tryNext()};
+ t.src=names[n]+'?t='+Date.now();
+}
+tryNext();
+function loop(){
+ x.fillStyle='rgba(5,0,20,0.35)';x.fillRect(0,0,W,H);
+ P.forEach(p=>{p.x+=(p.tx-p.x)*0.08;p.y+=(p.ty-p.y)*0.08;x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.s,0,6.29);x.fill()});
+ requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
