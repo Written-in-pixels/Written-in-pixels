@@ -1,109 +1,132 @@
-const canvas = document.getElementById("canvas");
-const ctx = canvas ? canvas.getContext("2d") : null;
-const btn = document.getElementById("startBtn") || document.querySelector("button");
+(() => {
+  const PHOTO_FILE = "her-photo.jpg";
+  const CHARS = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#", "=", ";", ":"];
 
-const codeChars = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#", "=", ";"];
-let particles = [];
-let animationId = null;
-let imageLoaded = false;
+  let img = new Image();
+  let ready = false;
+  let rafId = null;
 
-const img = new Image();
-img.crossOrigin = "anonymous";
-img.src = "her-photo.jpg";
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    ready = true;
+  };
+  img.onerror = () => {
+    ready = false;
+  };
+  img.src = PHOTO_FILE + "?v=" + Date.now();
 
-img.onload = () => {
-  imageLoaded = true;
-};
+  function createStage() {
+    let stage = document.getElementById("codePortraitStage");
+    if (stage) stage.remove();
 
-function resizeCanvas() {
-  if (!canvas) return;
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-}
+    stage = document.createElement("canvas");
+    stage.id = "codePortraitStage";
+    stage.style.position = "fixed";
+    stage.style.inset = "0";
+    stage.style.width = "100vw";
+    stage.style.height = "100vh";
+    stage.style.zIndex = "9999";
+    stage.style.background = "#05070d";
+    document.body.appendChild(stage);
 
-resizeCanvas();
-window.addEventListener("resize", resizeCanvas);
+    return stage;
+  }
 
-function buildCodeParticles() {
-  particles = [];
-  const tempCanvas = document.createElement("canvas");
-  const tempCtx = tempCanvas.getContext("2d");
+  function runCodePortrait() {
+    if (!ready || !img.width || !img.height) {
+      alert("Still loading her-photo.jpg... wait a few seconds and try again.");
+      return;
+    }
 
-  const maxWidth = Math.min(canvas.width * 0.72, 460);
-  const maxHeight = canvas.height * 0.72;
-  const scale = Math.min(maxWidth / img.width, maxHeight / img.height);
+    if (rafId) cancelAnimationFrame(rafId);
 
-  const drawW = Math.floor(img.width * scale);
-  const drawH = Math.floor(img.height * scale);
-  const offsetX = Math.floor((canvas.width - drawW) / 2);
-  const offsetY = Math.floor((canvas.height - drawH) / 2);
+    const canvas = createStage();
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
 
-  tempCanvas.width = drawW;
-  tempCanvas.height = drawH;
-  tempCtx.drawImage(img, 0, 0, drawW, drawH);
+    const maxW = Math.min(canvas.width * 0.72, 420);
+    const maxH = canvas.height * 0.72;
+    const scale = Math.min(maxW / img.width, maxH / img.height);
 
-  const pixels = tempCtx.getImageData(0, 0, drawW, drawH).data;
-  const gap = 7; // Spacing between characters (smaller = more detail, slower on weak devices)
+    const drawW = Math.max(40, Math.floor(img.width * scale));
+    const drawH = Math.max(40, Math.floor(img.height * scale));
+    const startX = Math.floor((canvas.width - drawW) / 2);
+    const startY = Math.floor((canvas.height - drawH) / 2);
 
-  for (let y = 0; y < drawH; y += gap) {
-    for (let x = 0; x < drawW; x += gap) {
-      const idx = (y * drawW + x) * 4;
-      const r = pixels[idx];
-      const g = pixels[idx + 1];
-      const b = pixels[idx + 2];
-      const a = pixels[idx + 3];
+    const sampleCanvas = document.createElement("canvas");
+    const sampleCtx = sampleCanvas.getContext("2d");
+    sampleCanvas.width = drawW;
+    sampleCanvas.height = drawH;
+    sampleCtx.drawImage(img, 0, 0, drawW, drawH);
 
-      const brightness = (r + g + b) / 3;
-      if (a > 80 && brightness > 35) {
-        particles.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          tx: offsetX + x,
-          ty: offsetY + y,
-          char: codeChars[Math.floor(Math.random() * codeChars.length)],
-          color: `rgb(${Math.min(255, r + 35)}, ${Math.min(255, g + 25)}, ${Math.min(255, b + 20)})`,
-          size: Math.max(8, gap + 1),
-          ease: 0.018 + Math.random() * 0.014 // Slow, gradual pull toward her face
-        });
+    const data = sampleCtx.getImageData(0, 0, drawW, drawH).data;
+    const step = 7;
+    const glyphs = [];
+
+    for (let y = 0; y < drawH; y += step) {
+      for (let x = 0; x < drawW; x += step) {
+        const i = (y * drawW + x) * 4;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const a = data[i + 3];
+        const lum = (r + g + b) / 3;
+
+        if (a > 90 && lum > 38) {
+          glyphs.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            tx: startX + x,
+            ty: startY + y,
+            ch: CHARS[Math.floor(Math.random() * CHARS.length)],
+            color: `rgb(${Math.min(255, r + 40)}, ${Math.min(255, g + 28)}, ${Math.min(255, b + 20)})`,
+            size: 9,
+            speed: 0.012 + Math.random() * 0.012
+          });
+        }
       }
     }
+
+    ctx.fillStyle = "#05070d";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    function frame() {
+      ctx.fillStyle = "rgba(5, 7, 13, 0.2)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < glyphs.length; i++) {
+        const g = glyphs[i];
+        g.x += (g.tx - g.x) * g.speed;
+        g.y += (g.ty - g.y) * g.speed;
+
+        if (Math.random() < 0.015) {
+          g.ch = CHARS[Math.floor(Math.random() * CHARS.length)];
+        }
+
+        ctx.font = `bold ${g.size}px monospace`;
+        ctx.fillStyle = g.color;
+        ctx.fillText(g.ch, g.x, g.y);
+      }
+
+      rafId = requestAnimationFrame(frame);
+    }
+
+    frame();
   }
-}
 
-function animate() {
-  if (!ctx) return;
-  ctx.fillStyle = "rgba(8, 10, 18, 0.22)";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i];
-    p.x += (p.tx - p.x) * p.ease;
-    p.y += (p.ty - p.y) * p.ease;
-
-    ctx.font = `600 ${p.size}px monospace`;
-    ctx.fillStyle = p.color;
-    ctx.fillText(p.char, p.x, p.y);
-  }
-
-  animationId = requestAnimationFrame(animate);
-}
-
-function startEffect() {
-  if (!imageLoaded) {
-    alert("Please wait for the photograph to load.");
-    return;
-  }
-  resizeCanvas();
-  buildCodeParticles();
-  if (animationId) cancelAnimationFrame(animationId);
-  ctx.fillStyle = "#080a12";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  animate();
-}
-
-if (btn) {
-  btn.addEventListener("click", startEffect);
-}
+  window.addEventListener("DOMContentLoaded", () => {
+    const btn = document.querySelector("button");
+    if (btn) {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        runCodePortrait();
+      });
+    } else {
+      document.addEventListener("click", runCodePortrait, { once: true });
+    }
+  });
+})();
