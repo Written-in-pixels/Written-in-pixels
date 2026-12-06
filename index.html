@@ -29,7 +29,7 @@
       padding: 24px;
       background: #000000;
       z-index: 10;
-      transition: opacity 1s ease;
+      transition: opacity 0.8s ease;
     }
     #intro.hidden {
       opacity: 0;
@@ -111,15 +111,20 @@
     window.addEventListener("resize", resize);
     resize();
 
-    function buildPortrait() {
+    function buildFaceCodePortrait() {
       particles = [];
 
-      const maxW = Math.min(canvas.width * 0.72, 460);
-      const maxH = canvas.height * 0.78;
-      const scale = Math.min(maxW / img.width, maxH / img.height);
+      // Focus on the upper-middle portrait region so her face is prominent
+      const cropX = Math.floor(img.width * 0.22);
+      const cropY = Math.floor(img.height * 0.18);
+      const cropW = Math.floor(img.width * 0.68);
+      const cropH = Math.floor(img.height * 0.68);
 
-      const drawW = Math.floor(img.width * scale);
-      const drawH = Math.floor(img.height * scale);
+      const targetSize = Math.min(canvas.width * 0.65, canvas.height * 0.75, 420);
+      const ratio = cropW / cropH;
+      const drawW = ratio >= 1 ? Math.floor(targetSize) : Math.floor(targetSize * ratio);
+      const drawH = ratio >= 1 ? Math.floor(targetSize / ratio) : Math.floor(targetSize);
+
       const offsetX = Math.floor((canvas.width - drawW) / 2);
       const offsetY = Math.floor((canvas.height - drawH) / 2);
 
@@ -128,11 +133,13 @@
       off.width = drawW;
       off.height = drawH;
 
-      offCtx.filter = "contrast(1.55) brightness(1.05)";
-      offCtx.drawImage(img, 0, 0, drawW, drawH);
+      offCtx.filter = "contrast(1.75) brightness(1.12)";
+      offCtx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, drawW, drawH);
 
       const pixels = offCtx.getImageData(0, 0, drawW, drawH).data;
-      const gap = 8;
+
+      // Clean spacing so individual code characters read like points in a face
+      const gap = 9;
 
       for (let y = gap; y < drawH - gap; y += gap) {
         for (let x = gap; x < drawW - gap; x += gap) {
@@ -144,21 +151,29 @@
 
           const brightness = (r + g + b) / 3;
 
+          // Keep distinct highlights and facial feature boundaries so dark shadows stay open
+          const leftI = (y * drawW + (x - gap)) * 4;
           const rightI = (y * drawW + (x + gap)) * 4;
+          const upI = ((y - gap) * drawW + x) * 4;
           const downI = ((y + gap) * drawW + x) * 4;
+
+          const leftB = (pixels[leftI] + pixels[leftI + 1] + pixels[leftI + 2]) / 3;
           const rightB = (pixels[rightI] + pixels[rightI + 1] + pixels[rightI + 2]) / 3;
+          const upB = (pixels[upI] + pixels[upI + 1] + pixels[upI + 2]) / 3;
           const downB = (pixels[downI] + pixels[downI + 1] + pixels[downI + 2]) / 3;
-          const edge = Math.abs(brightness - rightB) + Math.abs(brightness - downB);
 
-          // Emphasize facial highlights and features while keeping background lighter
-          const isFaceZone = x > drawW * 0.25 && x < drawW * 0.92 && y > drawH * 0.22 && y < drawH * 0.95;
-          const keep = a > 90 && ((isFaceZone && (brightness > 78 || edge > 34)) || (!isFaceZone && edge > 55 && brightness > 110));
+          const contrastEdge = Math.max(
+            Math.abs(brightness - leftB),
+            Math.abs(brightness - rightB),
+            Math.abs(brightness - upB),
+            Math.abs(brightness - downB)
+          );
 
-          if (keep) {
-            const norm = Math.min(1, brightness / 230);
-            const warmR = Math.round(220 + norm * 35);
-            const warmG = Math.round(182 + norm * 52);
-            const warmB = Math.round(142 + norm * 72);
+          if (a > 90 && (brightness > 118 || contrastEdge > 48)) {
+            const norm = Math.min(1, brightness / 235);
+            const cr = Math.round(225 + norm * 30);
+            const cg = Math.round(186 + norm * 48);
+            const cb = Math.round(145 + norm * 65);
 
             particles.push({
               x: Math.random() * canvas.width,
@@ -166,24 +181,22 @@
               tx: offsetX + x,
               ty: offsetY + y,
               char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
-              color: `rgba(${warmR}, ${warmG}, ${warmB}, ${isFaceZone ? 0.95 : 0.4})`,
-              size: isFaceZone && brightness > 140 ? 10 : 8,
-              ease: 0.0016 + Math.random() * 0.0018,
-              phase: Math.random() * Math.PI * 2,
-              startFrame: Math.floor(Math.random() * 150)
+              color: `rgba(${cr}, ${cg}, ${cb}, ${0.55 + norm * 0.45})`,
+              size: brightness > 165 ? 10 : 8.5,
+              // Slow, steady pull so the face forms gradually
+              ease: 0.002 + Math.random() * 0.002,
+              phase: Math.random() * Math.PI * 2
             });
           }
         }
       }
     }
 
-    let frameCount = 0;
-    let time = 0;
+    let t = 0;
 
     function loop() {
       if (!running) return;
-      frameCount++;
-      time += 0.012;
+      t += 0.015;
 
       ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -193,47 +206,15 @@
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const dist = Math.hypot(dx, dy);
 
-        if (frameCount < p.startFrame) {
-          p.x += Math.cos(time + p.phase) * 0.35;
-          p.y += Math.sin(time + p.phase) * 0.35;
-        } else {
-          const dx = p.tx - p.x;
-          const dy = p.ty - p.y;
-          const dist = Math.hypot(dx, dy);
+        const floatX = dist > 24 ? Math.cos(t + p.phase) * 0.35 : 0;
+        const floatY = dist > 24 ? Math.sin(t + p.phase) * 0.35 : 0;
 
-          const driftX = dist > 30 ? Math.cos(time + p.phase) * 0.3 : 0;
-          const driftY = dist > 30 ? Math.sin(time + p.phase) * 0.3 : 0;
+        p.x += dx * p.ease + floatX;
+        p.y += dy * p.ease + floatY;
 
-          p.x += dx * p.ease + driftX;
-          p.y += dy * p.ease + driftY;
-
-          if (dist > 20 && Math.random() < 0.007) {
-            p.char = CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
-          }
-        }
-
-        ctx.font = `600 ${p.size}px monospace`;
-        ctx.fillStyle = p.color;
-        ctx.fillText(p.char, p.x, p.y);
-      }
-
-      requestAnimationFrame(loop);
-    }
-
-    startBtn.addEventListener("click", () => {
-      if (!imageReady) {
-        alert("Please wait a moment for her-photo.jpg to finish loading.");
-        return;
-      }
-      intro.classList.add("hidden");
-      frameCount = 0;
-      buildPortrait();
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      running = true;
-      loop();
-    });
-  </script>
-</body>
-</html>
+        if (dist > 18 && Math.random() < 0.01) {
+          p.char = CODE_CHARS[Math
