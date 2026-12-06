@@ -85,136 +85,112 @@
     const startBtn = document.getElementById("startBtn");
     const statusEl = document.getElementById("status");
 
-    const SYMBOLS = ["0", "1", "{", "}", "<", ">", "/", "*", "+"];
-    let codeDots = [];
-    let photoLoaded = false;
-    let animating = false;
+    const CODE_GLYPHS = ["0", "1", "{", "}", "<", ">", "/", "*", "+", "#", ";", ":"];
+    let nodes = [];
+    let ready = false;
+    let playing = false;
 
-    const portraitImg = new Image();
-    portraitImg.src = "her-photo.jpg?cb=" + Date.now();
+    const img = new Image();
+    img.src = "her-photo.jpg?v=" + Date.now();
 
-    portraitImg.onload = () => {
-      photoLoaded = true;
+    img.onload = () => {
+      ready = true;
       statusEl.textContent = "Ready";
     };
 
-    portraitImg.onerror = () => {
-      statusEl.textContent = "Failed to load her-photo.jpg";
+    img.onerror = () => {
+      statusEl.textContent = "Could not load her-photo.jpg";
     };
 
-    function setSize() {
+    function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
     }
-    setSize();
-    window.addEventListener("resize", setSize);
+    resize();
+    window.addEventListener("resize", resize);
 
-    function buildCodeFace() {
-      codeDots = [];
+    function createPortraitNodes() {
+      nodes = [];
 
-      // Crop toward her face/head area so the portrait is clear and centered
-      const sx = Math.floor(portraitImg.width * 0.28);
-      const sy = Math.floor(portraitImg.height * 0.22);
-      const sw = Math.floor(portraitImg.width * 0.58);
-      const sh = Math.floor(portraitImg.height * 0.58);
+      const maxW = Math.min(canvas.width * 0.72, 460);
+      const maxH = canvas.height * 0.78;
+      const scale = Math.min(maxW / img.width, maxH / img.height);
 
-      const boxSize = Math.min(canvas.width * 0.55, canvas.height * 0.68, 380);
-      const aspect = sw / sh;
-      const w = aspect >= 1 ? Math.floor(boxSize) : Math.floor(boxSize * aspect);
-      const h = aspect >= 1 ? Math.floor(boxSize / aspect) : Math.floor(boxSize);
+      const w = Math.max(40, Math.floor(img.width * scale));
+      const h = Math.max(40, Math.floor(img.height * scale));
+      const startX = Math.floor((canvas.width - w) / 2);
+      const startY = Math.floor((canvas.height - h) / 2);
 
-      const left = Math.floor((canvas.width - w) / 2);
-      const top = Math.floor((canvas.height - h) / 2);
+      // Offscreen canvas used strictly to sample pixel light & edges (never drawn on screen)
+      const sample = document.createElement("canvas");
+      const sctx = sample.getContext("2d");
+      sample.width = w;
+      sample.height = h;
+      sctx.filter = "contrast(1.65) brightness(1.08)";
+      sctx.drawImage(img, 0, 0, w, h);
 
-      // Hidden offscreen canvas used ONLY to read brightness (never shown)
-      const hiddenCanvas = document.createElement("canvas");
-      const hiddenCtx = hiddenCanvas.getContext("2d");
-      hiddenCanvas.width = w;
-      hiddenCanvas.height = h;
-      hiddenCtx.filter = "contrast(1.85) brightness(1.1)";
-      hiddenCtx.drawImage(portraitImg, sx, sy, sw, sh, 0, 0, w, h);
+      const px = sctx.getImageData(0, 0, w, h).data;
+      const gap = 9;
 
-      const data = hiddenCtx.getImageData(0, 0, w, h).data;
-      const step = 11;
+      for (let y = gap; y < h - gap; y += gap) {
+        for (let x = gap; x < w - gap; x += gap) {
+          const i = (y * w + x) * 4;
+          const r = px[i];
+          const g = px[i + 1];
+          const b = px[i + 2];
+          const a = px[i + 3];
+          const lum = (r + g + b) / 3;
 
-      for (let y = step; y < h - step; y += step) {
-        for (let x = step; x < w - step; x += step) {
-          const idx = (y * w + x) * 4;
-          const r = data[idx];
-          const g = data[idx + 1];
-          const b = data[idx + 2];
-          const a = data[idx + 3];
-          const brightness = (r + g + b) / 3;
+          const rIdx = (y * w + (x + gap)) * 4;
+          const dIdx = ((y + gap) * w + x) * 4;
+          const rLum = (px[rIdx] + px[rIdx + 1] + px[rIdx + 2]) / 3;
+          const dLum = (px[dIdx] + px[dIdx + 1] + px[dIdx + 2]) / 3;
+          const edge = Math.abs(lum - rLum) + Math.abs(lum - dLum);
 
-          // Only place code symbols on clear highlights & facial contours
-          if (a > 100 && brightness > 125) {
-            const glow = Math.min(1, (brightness - 125) / 120);
-            codeDots.push({
+          if (a > 90 && (lum > 95 || edge > 42)) {
+            const strength = Math.min(1, lum / 230);
+            nodes.push({
               x: Math.random() * canvas.width,
               y: Math.random() * canvas.height,
-              tx: left + x,
-              ty: top + y,
-              char: SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
-              alpha: 0.35 + glow * 0.65,
-              size: glow > 0.55 ? 11 : 9,
-              // Very slow drift so you see the code symbols gradually coming together
-              pull: 0.0014 + Math.random() * 0.0015,
-              wave: Math.random() * Math.PI * 2
+              tx: startX + x,
+              ty: startY + y,
+              char: CODE_GLYPHS[Math.floor(Math.random() * CODE_GLYPHS.length)],
+              alpha: 0.35 + strength * 0.65,
+              size: strength > 0.65 ? 10.5 : 8.5,
+              // Slow, smooth convergence so characters gradually assemble into her face
+              ease: 0.0015 + Math.random() * 0.0016,
+              phase: Math.random() * Math.PI * 2,
+              delay: Math.floor(Math.random() * 140)
             });
           }
         }
       }
     }
 
-    let clock = 0;
+    let stepCount = 0;
+    let driftTime = 0;
 
-    function render() {
-      if (!animating) return;
-      clock += 0.015;
+    function tick() {
+      if (!playing) return;
+      stepCount++;
+      driftTime += 0.012;
 
-      // Clear background cleanly to pure black (no photo ever drawn here)
-      ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      for (let i = 0; i < codeDots.length; i++) {
-        const d = codeDots[i];
-        const dx = d.tx - d.x;
-        const dy = d.ty - d.y;
-        const dist = Math.hypot(dx, dy);
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
 
-        const driftX = dist > 20 ? Math.cos(clock + d.wave) * 0.35 : 0;
-        const driftY = dist > 20 ? Math.sin(clock + d.wave) * 0.35 : 0;
+        if (stepCount < n.delay) {
+          n.x += Math.cos(driftTime + n.phase) * 0.35;
+          n.y += Math.sin(driftTime + n.phase) * 0.35;
+        } else {
+          const dx = n.tx - n.x;
+          const dy = n.ty - n.y;
+          const dist = Math.hypot(dx, dy);
 
-        d.x += dx * d.pull + driftX;
-        d.y += dy * d.pull + driftY;
-
-        if (dist > 16 && Math.random() < 0.01) {
-          d.char = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
-        }
-
-        ctx.font = `600 ${d.size}px monospace`;
-        ctx.fillStyle = `rgba(245, 214, 175, ${d.alpha})`;
-        ctx.fillText(d.char, d.x, d.y);
-      }
-
-      requestAnimationFrame(render);
-    }
-
-    startBtn.addEventListener("click", () => {
-      if (!photoLoaded) {
-        alert("Please wait a moment for her-photo.jpg to finish loading.");
-        return;
-      }
-      intro.classList.add("hidden");
-      buildCodeFace();
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      animating = true;
-      render();
-    });
-  </script>
-</body>
-</html>
+          const swayX = dist > 28 ? Math.cos(driftTime + n.phase) * 0.32 : 0;
+          const swayY = dist > 28 ? Math.sin(driftTime + n.phase) * 0.32 : 0
