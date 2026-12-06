@@ -152,5 +152,677 @@
       // --------------------------------------------------------------------------
       const PARTICLE_COUNT = 9000;
       const SPHERE_RADIUS = 2.35;
-      const PORTRAIT_HEIGHT
+      const PORTRAIT_HEIGHT = 4.65;
+
+      // Timeline durations (in seconds)
+      const DURATION_SPHERE = 3.5;       // Spin prominently as Fibonacci sphere first
+      const DURATION_TO_FACE = 2.0;      // Smooth glide/melt into portrait (~2s)
+      const DURATION_HOLD_FACE = 4.0;    // Hold upright portrait for 4 seconds
+      const DURATION_TO_SPHERE = 2.0;    // Smooth glide/melt back into sphere (~2s)
+      const TOTAL_CYCLE =
+        DURATION_SPHERE + DURATION_TO_FACE + DURATION_HOLD_FACE + DURATION_TO_SPHERE;
+
+      // --------------------------------------------------------------------------
+      // SCENE, CAMERA & RENDERER SETUP
+      // --------------------------------------------------------------------------
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x070618, 0.045);
+
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100
+      );
+      camera.position.set(0, 0.15, 7.6);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.appendChild(renderer.domElement);
+
+      function updateCameraFraming() {
+        const aspect = window.innerWidth / window.innerHeight;
+        camera.aspect = aspect;
+        if (aspect < 0.75) {
+          camera.position.z = 10.4;
+        } else if (aspect < 1.1) {
+          camera.position.z = 8.8;
+        } else {
+          camera.position.z = 7.6;
+        }
+        camera.updateProjectionMatrix();
+      }
+      updateCameraFraming();
+
+      // --------------------------------------------------------------------------
+      // TWINKLING NIGHT SKY STARS
+      // --------------------------------------------------------------------------
+      function createStarfield() {
+        const starCount = 650;
+        const starGeo = new THREE.BufferGeometry();
+        const starPos = new Float32Array(starCount * 3);
+        const starSizes = new Float32Array(starCount);
+        const starPhases = new Float32Array(starCount);
+
+        for (let i = 0; i < starCount; i++) {
+          const i3 = i * 3;
+          starPos[i3] = (Math.random() - 0.5) * 26;
+          starPos[i3 + 1] = Math.random() * 12 - 2.2;
+          starPos[i3 + 2] = -4.5 - Math.random() * 10.0;
+          starSizes[i] = 1.2 + Math.random() * 2.1;
+          starPhases[i] = Math.random() * Math.PI * 2;
+        }
+
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSizes, 1));
+        starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
+
+        const starMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 },
+            uPixelRatio: { value: renderer.getPixelRatio() }
+          },
+          vertexShader: `
+            attribute float aSize;
+            attribute float aPhase;
+            uniform float uTime;
+            uniform float uPixelRatio;
+            varying float vAlpha;
+            void main() {
+              vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+              gl_PointSize = aSize * uPixelRatio * (5.6 / max(-mvPosition.z, 1.0));
+              vAlpha = 0.25 + 0.45 * sin(uTime * 1.4 + aPhase);
+              gl_Position = projectionMatrix * mvPosition;
+            }
+          `,
+          fragmentShader: `
+            varying float vAlpha;
+            void main() {
+              vec2 uv = gl_PointCoord - vec2(0.5);
+              float d = length(uv);
+              if (d > 0.5) discard;
+              float glow = smoothstep(0.5, 0.05, d);
+              gl_FragColor = vec4(0.82, 0.86, 1.0, glow * vAlpha);
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+        return starMat;
+      }
+
+      const starMaterial = createStarfield();
+
+      // --------------------------------------------------------------------------
+      // MAIN 9,000 MORPHING PARTICLES (SPHERE <-> PORTRAIT)
+      // --------------------------------------------------------------------------
+      const geometry = new THREE.BufferGeometry();
+
+      const currentPositions = new Float32Array(PARTICLE_COUNT * 3);
+      const currentColors = new Float32Array(PARTICLE_COUNT * 3);
+      const particleSeeds = new Float32Array(PARTICLE_COUNT);
+
+      const spherePositions = new Float32Array(PARTICLE_COUNT * 3);
+      const sphereColors = new Float32Array(PARTICLE_COUNT * 3);
+
+      const facePositions = new Float32Array(PARTICLE_COUNT * 3);
+      const faceColors = new Float32Array(PARTICLE_COUNT * 3);
+
+      // Compute Exact 3D Fibonacci Sphere Surface Coordinates
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      const colorTemp = new THREE.Color();
+      const SPHERE_CENTER_Y = 0.28;
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const i3 = i * 3;
+        const y = 1 - (i / (PARTICLE_COUNT - 1)) * 2;
+        const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = goldenAngle * i;
+
+        const x = Math.cos(theta) * radiusAtY;
+        const z = Math.sin(theta) * radiusAtY;
+
+        spherePositions[i3] = x * SPHERE_RADIUS;
+        spherePositions[i3 + 1] = y * SPHERE_RADIUS + SPHERE_CENTER_Y;
+        spherePositions[i3 + 2] = z * SPHERE_RADIUS;
+
+        const latitude = (y + 1) * 0.5;
+        if (i % 6 === 0) {
+          colorTemp.setHSL(0.73, 0.52, 0.80);
+        } else if (i % 4 === 0) {
+          colorTemp.setHSL(0.54, 0.58, 0.82);
+        } else {
+          colorTemp.setHSL(0.60, 0.20, 0.86 + latitude * 0.08);
+        }
+
+        sphereColors[i3] = colorTemp.r;
+        sphereColors[i3 + 1] = colorTemp.g;
+        sphereColors[i3 + 2] = colorTemp.b;
+
+        // Initialize in SPHERE MODE
+        currentPositions[i3] = spherePositions[i3];
+        currentPositions[i3 + 1] = spherePositions[i3 + 1];
+        currentPositions[i3 + 2] = spherePositions[i3 + 2];
+
+        currentColors[i3] = sphereColors[i3];
+        currentColors[i3 + 1] = sphereColors[i3 + 1];
+        currentColors[i3 + 2] = sphereColors[i3 + 2];
+
+        particleSeeds[i] = Math.random() * Math.PI * 2;
+      }
+
+      geometry.setAttribute('position', new THREE.BufferAttribute(currentPositions, 3));
+      geometry.setAttribute('aColor', new THREE.BufferAttribute(currentColors, 3));
+      geometry.setAttribute('aSeed', new THREE.BufferAttribute(particleSeeds, 1));
+
+      const particleMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          uPixelRatio: { value: renderer.getPixelRatio() },
+          uMorphState: { value: 0.0 },
+          uTime: { value: 0.0 }
+        },
+        vertexShader: `
+          attribute vec3 aColor;
+          attribute float aSeed;
+          uniform float uPixelRatio;
+          uniform float uMorphState;
+          uniform float uTime;
+
+          varying vec3 vColor;
+          varying float vDepthShade;
+
+          void main() {
+            vec3 pos = position;
+
+            float driftScale = mix(0.004, 0.012, uMorphState);
+            pos.x += sin(uTime * 1.8 + aSeed) * driftScale;
+            pos.y += cos(uTime * 1.5 + aSeed * 1.3) * driftScale;
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            float dist = -mvPosition.z;
+
+            // Perspective depth scaling: front particles bigger/brighter, back particles smaller/darker
+            float depthNorm = clamp((9.95 - dist) / 4.7, 0.0, 1.15);
+
+            float baseTinySize = mix(2.25, 2.55, uMorphState);
+            float spherePerspectiveScale = mix(0.58, 1.32, pow(depthNorm, 1.25));
+            float perspectiveScale = mix(spherePerspectiveScale, 1.0, uMorphState * 0.78);
+
+            gl_PointSize = clamp(
+              baseTinySize * perspectiveScale * uPixelRatio * (7.4 / max(dist, 2.0)),
+              1.1,
+              4.4
+            );
+
+            float sphereBrightness = mix(0.16, 1.22, pow(depthNorm, 1.35));
+            float faceBrightness = mix(0.84, 1.12, clamp(depthNorm, 0.25, 1.1));
+            vDepthShade = mix(sphereBrightness, faceBrightness, uMorphState);
+
+            vColor = aColor;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vDepthShade;
+
+          void main() {
+            vec2 coord = gl_PointCoord - vec2(0.5);
+            float r = length(coord);
+            if (r > 0.5) discard;
+
+            float core = smoothstep(0.5, 0.06, r);
+            float alpha = pow(core, 1.2) * clamp(vDepthShade, 0.14, 1.0);
+
+            vec3 finalColor = vColor * vDepthShade;
+            gl_FragColor = vec4(finalColor, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending
+      });
+
+      const particleSystem = new THREE.Points(geometry, particleMaterial);
+      particleSystem.rotation.x = 0.16;
+      scene.add(particleSystem);
+
+      // --------------------------------------------------------------------------
+      // IMAGE SAMPLING FOR FACE MODE ('her-photo.jpg' + PROCEDURAL FALLBACK)
+      // --------------------------------------------------------------------------
+      function sampleImageToParticles(imageSource) {
+        const sampleCanvas = document.createElement('canvas');
+        const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+        const maxDim = 220;
+        const srcW = imageSource.width || 220;
+        const srcH = imageSource.height || 260;
+        const scale = Math.min(maxDim / srcW, maxDim / srcH);
+        const w = Math.max(60, Math.round(srcW * scale));
+        const h = Math.max(60, Math.round(srcH * scale));
+
+        sampleCanvas.width = w;
+        sampleCanvas.height = h;
+        ctx.drawImage(imageSource, 0, 0, w, h);
+
+        let imgData;
+        try {
+          imgData = ctx.getImageData(0, 0, w, h).data;
+        } catch (err) {
+          throw err;
+        }
+
+        const candidates = [];
+        const cx = w * 0.5;
+        const cy = h * 0.46;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const r = imgData[idx] / 255;
+            const g = imgData[idx + 1] / 255;
+            const b = imgData[idx + 2] / 255;
+            const a = imgData[idx + 3] / 255;
+
+            if (a < 0.15) continue;
+
+            const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            const dx = (x - cx) / (w * 0.5);
+            const dy = (y - cy) / (h * 0.54);
+            const radial = Math.sqrt(dx * dx + dy * dy);
+
+            if (radial > 1.06 && lum < 0.12) continue;
+
+            candidates.push({ x, y, r, g, b, lum, radial });
+          }
+        }
+
+        if (candidates.length < 100) {
+          buildProceduralPortrait();
+          return;
+        }
+
+        const totalCandidates = candidates.length;
+        const aspect = w / h;
+        const renderHeight = PORTRAIT_HEIGHT;
+        const renderWidth = renderHeight * aspect;
+        const step = totalCandidates / PARTICLE_COUNT;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const sampleIdx = Math.min(
+            totalCandidates - 1,
+            Math.floor((i * step + (i % 13) * 0.37) % totalCandidates)
+          );
+          const p = candidates[sampleIdx];
+
+          const i3 = i * 3;
+          const jitterX = (Math.random() - 0.5) * 0.85;
+          const jitterY = (Math.random() - 0.5) * 0.85;
+
+          const px = ((p.x + jitterX) / w - 0.5) * renderWidth;
+          const py = (0.5 - (p.y + jitterY) / h) * renderHeight + SPHERE_CENTER_Y;
+
+          const centerFocus = Math.max(0, 1 - p.radial);
+          const pz = (p.lum * 0.38 + centerFocus * 0.24) - 0.16;
+
+          facePositions[i3] = px;
+          facePositions[i3 + 1] = py;
+          facePositions[i3 + 2] = pz;
+
+          const edgeFade = Math.max(0.35, 1.0 - Math.pow(p.radial, 3.2) * 0.65);
+          faceColors[i3] = Math.min(1.0, p.r * 1.12 * edgeFade + 0.03);
+          faceColors[i3 + 1] = Math.min(1.0, p.g * 1.10 * edgeFade + 0.03);
+          faceColors[i3 + 2] = Math.min(1.0, p.b * 1.12 * edgeFade + 0.04);
+        }
+      }
+
+      // Clean procedural female portrait fallback if 'her-photo.jpg' is missing or blocked
+      function buildProceduralPortrait() {
+        const c = document.createElement('canvas');
+        c.width = 200;
+        c.height = 240;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#09071a';
+        ctx.fillRect(0, 0, 200, 240);
+
+        // Soft flowing hair silhouette
+        const hairGrad = ctx.createLinearGradient(40, 20, 160, 220);
+        hairGrad.addColorStop(0, '#2a1b3d');
+        hairGrad.addColorStop(0.5, '#1b112c');
+        hairGrad.addColorStop(1, '#120b20');
+        ctx.fillStyle = hairGrad;
+        ctx.beginPath();
+        ctx.ellipse(100, 118, 66, 92, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Neck & shoulders
+        const skinGrad = ctx.createRadialGradient(96, 102, 10, 100, 115, 78);
+        skinGrad.addColorStop(0, '#ffd8c2');
+        skinGrad.addColorStop(0.65, '#e8a88a');
+        skinGrad.addColorStop(1, '#b8745c');
+        ctx.fillStyle = skinGrad;
+        ctx.beginPath();
+        ctx.moveTo(76, 148);
+        ctx.lineTo(124, 148);
+        ctx.lineTo(148, 225);
+        ctx.lineTo(52, 225);
+        ctx.closePath();
+        ctx.fill();
+
+        // Face oval
+        ctx.beginPath();
+        ctx.ellipse(100, 106, 42, 54, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle facial features (brows, eyes, nose, lips)
+        ctx.fillStyle = '#2d1c2e';
+        ctx.beginPath();
+        ctx.ellipse(83, 98, 7, 3.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(117, 98, 7, 3.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(81.5, 97, 1.5, 0, Math.PI * 2);
+        ctx.arc(115.5, 97, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#3b233c';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(73, 89);
+        ctx.quadraticCurveTo(83, 85, 92, 89);
+        ctx.moveTo(108, 89);
+        ctx.quadraticCurveTo(117, 85, 127, 89);
+        ctx.stroke();
+
+        ctx.fillStyle = '#d96b78';
+        ctx.beginPath();
+        ctx.ellipse(100, 132, 12, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        sampleImageToParticles(c);
+      }
+
+      // Initialize fallback immediately so particles always have valid targets
+      buildProceduralPortrait();
+
+      // Load 'her-photo.jpg' from same directory
+      const portraitImg = new Image();
+      portraitImg.onload = function () {
+        try {
+          sampleImageToParticles(portraitImg);
+        } catch (e) {
+          document.getElementById('fallback-bar').style.display = 'flex';
+        }
+      };
+      portraitImg.onerror = function () {
+        document.getElementById('fallback-bar').style.display = 'flex';
+      };
+      portraitImg.src = 'her-photo.jpg';
+
+      // Optional manual file picker if opened via file:// with strict browser CORS
+      const fileInput = document.getElementById('local-photo-input');
+      if (fileInput) {
+        fileInput.addEventListener('change', function (ev) {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function (loadEv) {
+            const img = new Image();
+            img.onload = function () {
+              sampleImageToParticles(img);
+              document.getElementById('fallback-bar').style.display = 'none';
+            };
+            img.src = loadEv.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // --------------------------------------------------------------------------
+      // FIREWORKS ON LEFT & RIGHT SIDES (THREE.JS POINTS)
+      // --------------------------------------------------------------------------
+      class FireworkBurst {
+        constructor(side) {
+          this.side = side; // -1 for left, +1 for right
+          this.sparkCount = 75;
+          this.geometry = new THREE.BufferGeometry();
+          this.positions = new Float32Array(this.sparkCount * 3);
+          this.velocities = new Float32Array(this.sparkCount * 3);
+          this.colors = new Float32Array(this.sparkCount * 3);
+
+          this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+          this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
+
+          this.material = new THREE.PointsMaterial({
+            size: 0.045,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.0,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+
+          this.points = new THREE.Points(this.geometry, this.material);
+          scene.add(this.points);
+
+          this.timer = Math.random() * 3.5;
+          this.age = 0;
+          this.phase = 'wait';
+          this.origin = new THREE.Vector3();
+          this.apex = new THREE.Vector3();
+        }
+
+        launch() {
+          this.phase = 'rise';
+          this.age = 0;
+          const xBase = this.side * (3.4 + Math.random() * 2.0);
+          const zBase = -1.6 - Math.random() * 2.2;
+          this.origin.set(xBase, -2.4, zBase);
+          this.apex.set(xBase + (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 1.65, zBase);
+
+          const hues = [0.11, 0.92, 0.76, 0.53];
+          const hue = hues[Math.floor(Math.random() * hues.length)];
+          const c = new THREE.Color().setHSL(hue, 0.85, 0.72);
+
+          for (let i = 0; i < this.sparkCount; i++) {
+            const i3 = i * 3;
+            this.positions[i3] = this.origin.x;
+            this.positions[i3 + 1] = this.origin.y;
+            this.positions[i3 + 2] = this.origin.z;
+
+            const u = Math.random();
+            const v = Math.random();
+            const theta = u * 2.0 * Math.PI;
+            const phi = Math.acos(2.0 * v - 1.0);
+            const speed = 0.38 + Math.random() * 0.65;
+
+            this.velocities[i3] = Math.sin(phi) * Math.cos(theta) * speed;
+            this.velocities[i3 + 1] = Math.sin(phi) * Math.sin(theta) * speed;
+            this.velocities[i3 + 2] = Math.cos(phi) * speed;
+
+            this.colors[i3] = c.r;
+            this.colors[i3 + 1] = c.g;
+            this.colors[i3 + 2] = c.b;
+          }
+
+          this.geometry.attributes.position.needsUpdate = true;
+          this.geometry.attributes.color.needsUpdate = true;
+          this.material.opacity = 0.85;
+        }
+
+        update(dt) {
+          if (this.phase === 'wait') {
+            this.timer -= dt;
+            if (this.timer <= 0) {
+              this.launch();
+            }
+            return;
+          }
+
+          this.age += dt;
+
+          if (this.phase === 'rise') {
+            const riseDur = 0.75;
+            const t = Math.min(1, this.age / riseDur);
+            const ease = 1 - Math.pow(1 - t, 2);
+            const curX = THREE.MathUtils.lerp(this.origin.x, this.apex.x, ease);
+            const curY = THREE.MathUtils.lerp(this.origin.y, this.apex.y, ease);
+
+            for (let i = 0; i < this.sparkCount; i++) {
+              const i3 = i * 3;
+              const trail = (i / this.sparkCount) * 0.25;
+              this.positions[i3] = curX;
+              this.positions[i3 + 1] = curY - trail * (1 - t * 0.7);
+              this.positions[i3 + 2] = this.origin.z;
+            }
+            this.geometry.attributes.position.needsUpdate = true;
+            this.material.opacity = 0.75;
+
+            if (t >= 1) {
+              this.phase = 'bloom';
+              this.age = 0;
+            }
+          } else if (this.phase === 'bloom') {
+            const bloomDur = 1.65;
+            const t = this.age / bloomDur;
+
+            for (let i = 0; i < this.sparkCount; i++) {
+              const i3 = i * 3;
+              this.velocities[i3] *= 0.965;
+              this.velocities[i3 + 1] = this.velocities[i3 + 1] * 0.965 - 0.28 * dt;
+              this.velocities[i3 + 2] *= 0.965;
+
+              this.positions[i3] += this.velocities[i3] * dt;
+              this.positions[i3 + 1] += this.velocities[i3 + 1] * dt;
+              this.positions[i3 + 2] += this.velocities[i3 + 2] * dt;
+            }
+
+            this.geometry.attributes.position.needsUpdate = true;
+            this.material.opacity = Math.max(0, (1 - t) * 0.85);
+
+            if (t >= 1) {
+              this.phase = 'wait';
+              this.timer = 1.4 + Math.random() * 2.8;
+              this.material.opacity = 0;
+            }
+          }
+        }
+      }
+
+      const fireworks = [
+        new FireworkBurst(-1),
+        new FireworkBurst(-1),
+        new FireworkBurst(1),
+        new FireworkBurst(1)
+      ];
+
+      // --------------------------------------------------------------------------
+      // RESPONSIVE WINDOW RESIZE HANDLER
+      // --------------------------------------------------------------------------
+      window.addEventListener('resize', function () {
+        updateCameraFraming();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        const pr = Math.min(window.devicePixelRatio || 1, 2);
+        renderer.setPixelRatio(pr);
+        particleMaterial.uniforms.uPixelRatio.value = pr;
+        starMaterial.uniforms.uPixelRatio.value = pr;
+      });
+
+      // --------------------------------------------------------------------------
+      // ANIMATION LOOP (STARTS STRICTLY AT t = 0 IN SPHERE MODE, LOOPS FOREVER)
+      // --------------------------------------------------------------------------
+      let startTime = null;
+      let lastFrameTime = null;
+      let sphereRotationY = 0;
+      let morphBlend = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        if (startTime === null) {
+          startTime = now;
+          lastFrameTime = now;
+        }
+
+        const dt = Math.min((now - lastFrameTime) * 0.001, 0.05);
+        const elapsed = (now - startTime) * 0.001;
+        lastFrameTime = now;
+
+        starMaterial.uniforms.uTime.value = elapsed;
+        for (let f = 0; f < fireworks.length; f++) {
+          fireworks[f].update(dt);
+        }
+
+        const cycleTime = elapsed % TOTAL_CYCLE;
+        const isFaceTarget =
+          cycleTime >= DURATION_SPHERE &&
+          cycleTime < DURATION_SPHERE + DURATION_TO_FACE + DURATION_HOLD_FACE;
+
+        const targetMorph = isFaceTarget ? 1.0 : 0.0;
+
+        const lerpFactor = 1.0 - Math.pow(1.0 - 0.042, dt * 60);
+        morphBlend += (targetMorph - morphBlend) * lerpFactor;
+        particleMaterial.uniforms.uMorphState.value = morphBlend;
+        particleMaterial.uniforms.uTime.value = elapsed;
+
+        if (!isFaceTarget) {
+          sphereRotationY += dt * 0.65;
+          particleSystem.rotation.y = sphereRotationY;
+          particleSystem.rotation.x += (0.16 - particleSystem.rotation.x) * lerpFactor;
+        } else {
+          const twoPi = Math.PI * 2;
+          const nearestZero = Math.round(sphereRotationY / twoPi) * twoPi;
+          sphereRotationY += (nearestZero - sphereRotationY) * (lerpFactor * 1.45);
+          const gentleSway = Math.sin(elapsed * 1.1) * 0.03 * morphBlend;
+          particleSystem.rotation.y = sphereRotationY + gentleSway;
+          particleSystem.rotation.x += (0.0 - particleSystem.rotation.x) * (lerpFactor * 1.45);
+        }
+
+        const posAttr = geometry.attributes.position;
+        const colAttr = geometry.attributes.aColor;
+        const posArr = posAttr.array;
+        const colArr = colAttr.array;
+
+        const targetPosArr = isFaceTarget ? facePositions : spherePositions;
+        const targetColArr = isFaceTarget ? faceColors : sphereColors;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const i3 = i * 3;
+          const individualRate = lerpFactor * (0.84 + (i % 17) * 0.018);
+
+          posArr[i3] += (targetPosArr[i3] - posArr[i3]) * individualRate;
+          posArr[i3 + 1] += (targetPosArr[i3 + 1] - posArr[i3 + 1]) * individualRate;
+          posArr[i3 + 2] += (targetPosArr[i3 + 2] - posArr[i3 + 2]) * individualRate;
+
+          colArr[i3] += (targetColArr[i3] - colArr[i3]) * individualRate;
+          colArr[i3 + 1] += (targetColArr[i3 + 1] - colArr[i3 + 1]) * individualRate;
+          colArr[i3 + 2] += (targetColArr[i3 + 2] - colArr[i3 + 2]) * individualRate;
+        }
+
+        posAttr.needsUpdate = true;
+        colAttr.needsUpdate = true;
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('load', function () {
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
 ```
